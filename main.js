@@ -129,18 +129,23 @@ ipcMain.handle('game:open', (_e, { id, title, query }) => {
   let gw = gameWindows.get(id);
   if (gw && !gw.isDestroyed()) { gw.loadURL(url); gw.show(); gw.focus(); return true; }
   gw = new BrowserWindow({
-    width: 540, height: 960, minWidth: 300, minHeight: 500, useContentSize: true,
-    title: `CreatorOne - ${title || id}`, backgroundColor: '#062a5c', autoHideMenuBar: true,
+    width: 1280, height: 720, minWidth: 640, minHeight: 360, fullscreen: true,
+    title: `CreatorOne - ${title || id}`, backgroundColor: '#6fcfff', autoHideMenuBar: true,
     icon: path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
+    webPreferences: { preload: path.join(__dirname, 'game-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
   });
-  gw.setAspectRatio(9 / 16);
   gw.on('page-title-updated', (e) => e.preventDefault()); // keep a stable title for Window Capture
+  gw.webContents.on('before-input-event', (e, input) => {
+    if (input.type === 'keyDown' && input.key === 'F11') { e.preventDefault(); gw.setFullScreen(!gw.isFullScreen()); }
+  });
   gw.on('closed', () => gameWindows.delete(id));
   gw.loadURL(url);
   gameWindows.set(id, gw);
   return true;
 });
+
+ipcMain.on('gamewin:fullscreen', (e) => { const w = BrowserWindow.fromWebContents(e.sender); if (w) w.setFullScreen(!w.isFullScreen()); });
+ipcMain.on('gamewin:close', (e) => { const w = BrowserWindow.fromWebContents(e.sender); if (w && w !== win) w.close(); });
 
 /* ---------------- Coin Jar ---------------- */
 ipcMain.handle('jar:get', () => { const j = jar.snapshot(); return { total: j.total, top: j.top, count: j.items.length }; });

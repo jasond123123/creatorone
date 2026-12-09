@@ -82,14 +82,15 @@ window.TUTORIALS = [
   {
     id: 'drink-ocean', cat: 'Games', icon: 'gamepad', mins: 3, go: 'library',
     title: 'Play Drink the Ocean on your LIVE',
-    desc: 'Slurp the ocean dry while your viewers try to stop you.',
+    desc: 'Walk the island, drink the ocean through a straw, and don’t forget to pee.',
     steps: [
-      { t: 'Open the game', d: 'Go to Library → LIVE games and press Play on Drink the Ocean. It opens in its own tall window.' },
-      { t: 'Add it to TikTok LIVE Studio', d: 'Add Source → Window Capture → pick "CreatorOne - Drink the Ocean". Resize it to fill your screen.' },
-      { t: 'Drink!', d: 'Hold the pink DRINK button (or hold Space) to gulp water up the straw. Every litre earns money.' },
-      { t: 'Viewers fight back', d: 'Gifts ADD water to the ocean. Helper gifts (Rose by default) drink water for you. Change the helper gifts in the game’s Settings.' },
-      { t: 'Upgrade your straw', d: 'Press SHOP and buy a Bigger Straw with your money so every gulp drinks more.' },
-      { t: 'Drink it all', d: 'When the water hits 0 the ocean is drunk and a bigger one starts. Use Restart game in Settings to go back to Ocean 1.' },
+      { t: 'Open the game', d: 'Go to Library → LIVE games and press Play on Drink the Ocean. It opens fullscreen (press F11 to switch to a window).' },
+      { t: 'Add it to TikTok LIVE Studio', d: 'Add Source → Window Capture → pick "CreatorOne - Drink the Ocean".' },
+      { t: 'Move and look', d: 'Click to play. W A S D to walk, mouse to look, Shift to run, Space to jump. Esc opens the menu.' },
+      { t: 'Drink!', d: 'Walk to the water’s edge, look at the water and hold left click. As the ocean drops, walk further down the beach to reach it.' },
+      { t: 'Pee when you’re full', d: 'When the bladder bar is full you can’t drink. Run to the 🚽 toilet and press E. You earn money for every litre.' },
+      { t: 'Upgrade at the shop', d: 'Press E at the 🛒 shop stall: Bigger Straw (faster, reaches further), Bigger Bladder and Running Shoes.' },
+      { t: 'Viewers fight back', d: 'Gifts ADD water. Helper gifts (Rose by default) drink for you. Change them in the game’s Settings.' },
     ],
   },
   {

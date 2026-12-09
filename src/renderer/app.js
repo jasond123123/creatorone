@@ -1037,7 +1037,7 @@ $('#tut-detail').addEventListener('click', (e) => {
 /* ================= LIVE games (placeholders for now) ================= */
 const LIVE_GAMES = [
   { id: 'drink-ocean', name: 'Drink the Ocean', emoji: '\u{1F30A}', extra: '\u{1F964}', c1: '#0b6bd3', c2: '#00d4ff', ready: true,
-    desc: 'Hold DRINK to slurp the ocean dry. Gifts add water, helper gifts drink for you. Upgrade your straw in the shop.' },
+    desc: 'Walk the island in first person and drink the ocean through a straw. Pee when you’re full, upgrade in the shop. Gifts add water!' },
   { id: 'clear-snow', name: 'Clear the Snow', emoji: '\u2744\uFE0F', extra: '\u26C4', c1: '#5b7cff', c2: '#c9e6ff',
     desc: 'Shovel away the snow until the screen is clear.' },
   { id: 'cut-grass', name: 'Cut the Grass', emoji: '\u{1F33F}', extra: '\u{1F69C}', c1: '#1f9d4c', c2: '#9be15d',
@@ -1085,7 +1085,7 @@ function renderLiveGames() {
             <button class="btn btn-ghost btn-sm" data-gtest="help">${icon('heart')}Test helper</button>
             <button class="btn btn-ghost btn-sm danger-text" data-greset>${icon('refresh')}Restart game</button>
           </div>
-          <p class="muted tiny">In TikTok LIVE Studio: Add Source \u2192 Window Capture \u2192 pick \u201cCreatorOne - ${esc(g.name)}\u201d.</p>
+          <p class="muted tiny">Opens fullscreen (F11 to switch). In TikTok LIVE Studio: Add Source \u2192 Window Capture \u2192 pick \u201cCreatorOne - ${esc(g.name)}\u201d.</p>
         </div>` : ''}
       </div>
     </div>`;
@@ -1095,7 +1095,7 @@ $('#lg-grid').addEventListener('click', async (e) => {
   const card = e.target.closest('[data-game]');
   if (!card) return;
   const g = LIVE_GAMES.find((x) => x.id === card.dataset.game);
-  if (e.target.closest('[data-gplay]')) { await c1.game.open({ id: g.id, title: g.name, query: gameQuery(g.id) }); toast(`${g.name} opened in its own window`); }
+  if (e.target.closest('[data-gplay]')) { await c1.game.open({ id: g.id, title: g.name, query: gameQuery(g.id) }); toast(`${g.name} opened fullscreen. Press Esc for the menu, F11 to leave fullscreen.`); }
   if (e.target.closest('[data-gset]')) card.querySelector('.lg-settings')?.classList.toggle('hidden');
   const tb = e.target.closest('[data-gtest]');
   if (tb) {
