@@ -102,7 +102,7 @@ button { cursor: pointer; }
 
 /* ---------- Window buttons (no background) ---------- */
 .winctl { position: fixed; top: 0; right: 0; z-index: 100; height: 56px; display: flex; align-items: center; gap: 4px; padding-right: 10px; -webkit-app-region: no-drag; }
-.winctl button {
+.winctl button { -webkit-app-region: no-drag;
   width: 40px; height: 34px; border: 0; background: transparent; color: #9aa2c8; border-radius: 10px;
   display: grid; place-items: center; transition: color .15s, background-color .15s, transform .15s;
 }
