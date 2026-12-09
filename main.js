@@ -108,6 +108,7 @@ ipcMain.handle('gifts:refresh', async () => { await gifts.refresh(true); return 
 ipcMain.handle('app:info', () => ({
   version: app.getVersion(),
   overlayPort: OVERLAY_PORT,
+  overlayBaseUrl: CONFIG.overlayBaseUrl || '',
   overlayOk: overlay.ok,
   overlayError: overlay.error || null,
   discordConfigured: !!DISCORD_CLIENT_ID && !String(DISCORD_CLIENT_ID).startsWith('PASTE_'),

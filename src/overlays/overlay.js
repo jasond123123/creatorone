@@ -27,8 +27,16 @@
   function on(type, fn) { (handlers[type] = handlers[type] || []).push(fn); }
   function emit(type, data) { (handlers[type] || []).forEach((fn) => fn(data)); }
 
+  // Hosted on the web (https) or served by the app itself: either way the live data comes from
+  // the CreatorOne app running on this PC.
+  const isLocal = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+  const PORT = params.get('port') || (isLocal ? location.port : '21213') || '21213';
+  const APP = `127.0.0.1:${PORT}`;
+  const hosts = isLocal ? [location.host] : [APP, `localhost:${PORT}`];
+  let attempt = 0;
+
   function connect() {
-    const ws = new WebSocket(`ws://${location.host}/ws`);
+    const ws = new WebSocket(`ws://${hosts[attempt++ % hosts.length]}/ws`);
     ws.onmessage = (m) => {
       let msg; try { msg = JSON.parse(m.data); } catch { return; }
       if (msg.type === 'snapshot') { emit('stats', msg.stats); emit('leaderboard', msg.leaderboard); emit('tops', msg.tops || {}); }
@@ -44,7 +52,7 @@
   const SAMPLE_USERS = ['luna.vibes', 'jaxon_88', 'mia.creates', 'kobe.aus', 'zara_xo'].map((n) => ({ id: n, name: n, avatar: '' }));
 
   let giftsPromise = null;
-  const loadGifts = () => (giftsPromise = giftsPromise || fetch('/gifts.json').then((r) => r.json()).then((d) => d.gifts || []).catch(() => []));
+  const loadGifts = () => (giftsPromise = giftsPromise || fetch(`http://${isLocal ? location.host : APP}/gifts.json`).then((r) => r.json()).then((d) => d.gifts || []).catch(() => []));
 
   window.CO = {
     loadGifts,

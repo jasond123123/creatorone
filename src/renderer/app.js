@@ -349,15 +349,19 @@ const OVERLAYS = [
   { id: 'goal', name: 'Coin Goal', icon: 'target', desc: 'Progress bar towards a coin target.',
     opts: [{ k: 'title', label: 'Title', v: 'Coin Goal' }, { k: 'goal', label: 'Goal', v: '1000', type: 'number' }] },
 ];
-const ovBase = () => `http://127.0.0.1:${state.info.overlayPort}/overlay/`;
-function ovUrl(o, card) {
+const ovLocalBase = () => `http://127.0.0.1:${state.info.overlayPort}/overlay/`;
+const ovBase = () => state.info.overlayBaseUrl || ovLocalBase();
+function ovUrl(o, card, local = false) {
   const q = new URLSearchParams();
   for (const opt of o.opts) {
     const v = card ? card.querySelector(`[data-opt="${opt.k}"]`).value : opt.v;
     if (v !== '' && v != null) q.set(opt.k, v);
   }
-  return ovBase() + o.id + '?' + q.toString();
+  if (!local && state.info.overlayBaseUrl && Number(state.info.overlayPort) !== 21213) q.set('port', state.info.overlayPort);
+  const qs = q.toString();
+  return (local ? ovLocalBase() : ovBase()) + o.id + (qs ? '?' + qs : '');
 }
+const withPreview = (u) => u + (u.includes('?') ? '&' : '?') + 'preview=1';
 
 function renderOverlays() {
   const warn = $('#overlay-warning');
@@ -367,7 +371,7 @@ function renderOverlays() {
   }
   $('#overlay-grid').innerHTML = OVERLAYS.map((o) => `
     <div class="card glass ov-card" data-ov="${o.id}">
-      <div class="ov-prev"><iframe src="${ovUrl(o)}&preview=1" tabindex="-1"></iframe></div>
+      <div class="ov-prev"><iframe src="${withPreview(ovUrl(o, null, true))}" tabindex="-1"></iframe></div>
       <div class="ov-body">
         <div class="ov-title"><i>${icon(o.icon)}</i><div><h3>${o.name}</h3><div class="muted tiny">${o.desc}</div></div></div>
         <div class="ov-opts">${o.opts.map((p) => `<label>${p.label}<input data-opt="${p.k}" value="${esc(p.v)}" ${p.type === 'number' ? 'inputmode="numeric"' : ''}></label>`).join('')}</div>
@@ -392,7 +396,7 @@ $('#overlay-grid').addEventListener('input', (e) => {
   const url = ovUrl(o, card);
   card.querySelector('[data-url]').value = url;
   clearTimeout(ovTimer);
-  ovTimer = setTimeout(() => { card.querySelector('iframe').src = url + '&preview=1'; }, 400);
+  ovTimer = setTimeout(() => { card.querySelector('iframe').src = withPreview(ovUrl(o, card, true)); }, 400);
 });
 $('#overlay-grid').addEventListener('click', async (e) => {
   const card = e.target.closest('[data-ov]');
