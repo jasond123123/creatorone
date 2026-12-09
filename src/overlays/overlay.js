@@ -41,6 +41,8 @@
       let msg; try { msg = JSON.parse(m.data); } catch { return; }
       if (msg.type === 'snapshot') { emit('stats', msg.stats); emit('leaderboard', msg.leaderboard); emit('tops', msg.tops || {}); }
       if (msg.type === 'tops') emit('tops', msg.tops || {});
+      if (msg.type === 'snapshot') emit('giftcounts', msg.giftCounts || {});
+      if (msg.type === 'giftcounts') emit('giftcounts', msg.giftCounts || {});
       if (msg.type === 'snapshot' && msg.jar) emit('jar-snapshot', msg.jar);
       if (msg.type === 'jar-add') emit('jar-add', msg);
       if (msg.type === 'jar-reset') emit('jar-reset', msg);

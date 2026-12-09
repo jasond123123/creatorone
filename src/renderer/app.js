@@ -149,6 +149,7 @@ function enterApp(user) {
   loadLibrary();
   renderOverlays();
   pollGifts();
+  loadGiftList();
   c1.tiktok.snapshot().then(({ stats, leaderboard }) => {
     state.stats = stats; state.leaderboard = leaderboard;
     state.live = { status: stats.status, username: stats.username };
@@ -346,6 +347,10 @@ function renderLeaders() {
 
 /* ================= Overlays ================= */
 const OVERLAYS = [
+  { id: 'counter', key: 'counter1', kind: 'counter', name: 'Gift Counter 1', icon: 'target', desc: 'Counts one gift this LIVE, with a goal if you want one.',
+    defaults: { gift: 'Rose', coins: 1, goal: 50, title: 'Rose Goal' }, opts: [] },
+  { id: 'counter', key: 'counter2', kind: 'counter', name: 'Gift Counter 2', icon: 'target', desc: 'Counts one gift this LIVE, with a goal if you want one.',
+    defaults: { gift: 'Galaxy', coins: 1000, goal: 0, title: 'Galaxies' }, opts: [] },
   { id: 'coinjar', name: 'Coin Jar', icon: 'gift', desc: 'Gifts drop into a jar and pile up as your viewers send them.',
     opts: [], actions: true, tall: true },
   { id: 'topgift', name: 'Top Gift', icon: 'gift', desc: 'The viewer who sent the biggest gift.',
@@ -442,8 +447,79 @@ function refreshGoalCard(card, o, reloadPreview = true) {
   if (reloadPreview) { clearTimeout(card._t); card._t = setTimeout(() => { card.querySelector('iframe').src = withPreview(goalUrl(o, true)); }, 300); }
 }
 
+/* ---- Gift counters ---- */
+let giftList = [];
+const FALLBACK_GIFTS = [['Rose', 1], ['TikTok', 1], ['Ice Cream Cone', 1], ['Finger Heart', 5], ['Perfume', 20], ['Doughnut', 30], ['Hand Hearts', 100], ['Galaxy', 1000], ['Lion', 29999], ['TikTok Universe', 44999]].map(([name, coins]) => ({ name, coins }));
+async function loadGiftList() {
+  try { giftList = await c1.gifts.list(); } catch { giftList = []; }
+  $$('[data-kind=counter]').forEach((card) => { const o = OVERLAYS.find((x) => x.key === card.dataset.ov); card.querySelector('[data-c=gift]').innerHTML = giftOptions(counterPrefs(o)); });
+}
+function counterPrefs(o) {
+  const all = state.settings.overlayPrefs || {};
+  return { ...o.defaults, ...(all[o.key] || {}) };
+}
+function giftOptions(p) {
+  const list = (giftList.length ? giftList : FALLBACK_GIFTS).slice().sort((a, b) => a.coins - b.coins || a.name.localeCompare(b.name));
+  const cur = `${p.gift}|${p.coins}`;
+  if (!list.some((g) => `${g.name}|${g.coins}` === cur)) list.unshift({ name: p.gift, coins: p.coins });
+  return list.map((g) => `<option value="${esc(g.name + '|' + g.coins)}" ${`${g.name}|${g.coins}` === cur ? 'selected' : ''}>${esc(g.name)} (${fmt(g.coins)} coin${g.coins === 1 ? '' : 's'})</option>`).join('');
+}
+function counterUrl(o, local = false) {
+  const p = counterPrefs(o);
+  const q = new URLSearchParams({ gift: p.gift, coins: p.coins, goal: p.goal, title: p.title });
+  if (!local && state.info.overlayBaseUrl && Number(state.info.overlayPort) !== 21213) q.set('port', state.info.overlayPort);
+  return (local ? ovLocalBase() : ovBase()) + 'counter?' + q.toString();
+}
+function counterCardHtml(o) {
+  const p = counterPrefs(o);
+  return `
+    <div class="card glass ov-card counter-card" data-ov="${o.key}" data-kind="counter">
+      <div class="ov-prev">
+        <iframe src="${withPreview(counterUrl(o, true))}" tabindex="-1"></iframe>
+        <div class="prev-tools">
+          <button class="icon-btn" data-c-test title="Test: send this gift">${icon('play')}</button>
+          <button class="icon-btn" data-c-reset title="Reset the count to 0">${icon('refresh')}</button>
+        </div>
+      </div>
+      <div class="ov-body">
+        <div class="ov-title"><i>${icon(o.icon)}</i><div><h3>${o.name}</h3><div class="muted tiny">${o.desc}</div></div></div>
+        <div class="ov-opts counter-opts">
+          <label class="c-gift">Gift<select class="select" data-c="gift">${giftOptions(p)}</select></label>
+          <label><span>Goal <em class="muted">(0 = none)</em></span><input data-c="goal" value="${esc(p.goal)}" inputmode="numeric"></label>
+          <label>Title<input data-c="title" value="${esc(p.title)}"></label>
+        </div>
+        <div class="url-row">
+          <input readonly data-url value="${counterUrl(o)}">
+          <button class="icon-btn" data-copy title="Copy link">${icon('copy')}</button>
+          <button class="icon-btn" data-open title="Open in browser">${icon('external')}</button>
+        </div>
+      </div>
+    </div>`;
+}
+function onCounterInput(e) {
+  const card = e.target.closest('[data-kind=counter]');
+  if (!card || !e.target.matches('[data-c]')) return false;
+  const o = OVERLAYS.find((x) => x.key === card.dataset.ov);
+  const p = counterPrefs(o);
+  const k = e.target.dataset.c;
+  if (k === 'gift') {
+    const [name, coins] = e.target.value.split('|');
+    const oldTitle = p.title, autoTitle = !oldTitle || oldTitle === p.gift || oldTitle === `${p.gift} Goal`;
+    p.gift = name; p.coins = Number(coins) || 1;
+    if (autoTitle) { p.title = p.goal ? `${name} Goal` : name; card.querySelector('[data-c=title]').value = p.title; }
+  } else if (k === 'goal') p.goal = Math.max(0, Number(String(e.target.value).replace(/\D/g, '')) || 0);
+  else p.title = e.target.value;
+  state.settings.overlayPrefs = { ...(state.settings.overlayPrefs || {}), [o.key]: p };
+  clearTimeout(prefsTimer);
+  prefsTimer = setTimeout(() => c1.settings.set({ overlayPrefs: state.settings.overlayPrefs }), 400);
+  card.querySelector('[data-url]').value = counterUrl(o);
+  clearTimeout(card._t); card._t = setTimeout(() => { card.querySelector('iframe').src = withPreview(counterUrl(o, true)); }, 300);
+  return true;
+}
+
 function ovUrl(o, card, local = false) {
   if (o.kind === 'goal') return goalUrl(o, local);
+  if (o.kind === 'counter') return counterUrl(o, local);
   const q = new URLSearchParams(o.fixed || {});
   for (const opt of o.opts) {
     const v = card ? card.querySelector(`[data-opt="${opt.k}"]`).value : opt.v;
@@ -461,7 +537,7 @@ function renderOverlays() {
     warn.textContent = `Overlays couldn't start: port ${state.info.overlayPort} is in use by another app. Close it and restart CreatorOne.`;
     warn.classList.remove('hidden');
   }
-  $('#overlay-grid').innerHTML = OVERLAYS.map((o) => o.kind === 'goal' ? goalCardHtml(o) : `
+  $('#overlay-grid').innerHTML = OVERLAYS.map((o) => o.kind === 'goal' ? goalCardHtml(o) : o.kind === 'counter' ? counterCardHtml(o) : `
     <div class="card glass ov-card ${o.tall ? 'tall' : ''}" data-ov="${o.key || o.id}">
       <div class="ov-prev"><iframe src="${withPreview(ovUrl(o, null, true))}" tabindex="-1"></iframe></div>
       <div class="ov-body">
@@ -500,9 +576,10 @@ function onGoalInput(e) {
   refreshGoalCard(card, o);
   return true;
 }
-$('#overlay-grid').addEventListener('change', (e) => { if (e.target.matches('select[data-g]')) onGoalInput(e); });
+$('#overlay-grid').addEventListener('change', (e) => { if (e.target.matches('select[data-g]')) onGoalInput(e); if (e.target.matches('select[data-c]')) onCounterInput(e); });
 $('#overlay-grid').addEventListener('input', (e) => {
   if (onGoalInput(e)) return;
+  if (e.target.matches('input[data-c]') && onCounterInput(e)) return;
   const card = e.target.closest('[data-ov]');
   if (!card || !e.target.matches('[data-opt]')) return;
   const o = OVERLAYS.find((x) => (x.key || x.id) === card.dataset.ov);
@@ -515,6 +592,12 @@ $('#overlay-grid').addEventListener('click', async (e) => {
   const card = e.target.closest('[data-ov]');
   if (!card) return;
   const url = card.querySelector('[data-url]').value;
+  if (card.dataset.kind === 'counter') {
+    const o = OVERLAYS.find((x) => x.key === card.dataset.ov);
+    const p = counterPrefs(o);
+    if (e.target.closest('[data-c-test]')) { c1.tiktok.simulate('gift', p.gift, p.coins); card.querySelector('iframe').src = counterUrl(o, true); return; }
+    if (e.target.closest('[data-c-reset]')) { await c1.tiktok.resetGiftCount(p.gift); toast(`${p.gift} count reset to 0`); return; }
+  }
   if (card.dataset.kind === 'goal') {
     const o = OVERLAYS.find((x) => x.key === card.dataset.ov);
     const nav = e.target.closest('[data-style]');
@@ -1209,6 +1292,7 @@ function showGiftCount(info) {
 async function pollGifts(tries = 0) {
   const info = await c1.gifts.info();
   showGiftCount(info);
+  if (info.count && !giftList.length) loadGiftList();
   if (!info.count && tries < 20) setTimeout(() => pollGifts(tries + 1), 1500);
 }
 $('#btn-refresh-gifts').addEventListener('click', async () => {
@@ -1217,6 +1301,7 @@ $('#btn-refresh-gifts').addEventListener('click', async () => {
   $('#gift-count').textContent = 'Updating gift list…';
   const info = await c1.gifts.refresh();
   showGiftCount(info);
+  loadGiftList();
   b.disabled = false; b.classList.remove('loading');
   toast(info.count ? `Gift list updated: ${info.count.toLocaleString()} gifts` : 'Couldn\u2019t download the gift list. Check your internet.', !info.count);
   $$('#overlay-grid iframe').forEach((f) => { f.src = f.src; });

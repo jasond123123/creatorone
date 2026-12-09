@@ -1,0 +1,81 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Gift Counter</title><link rel="stylesheet" href="overlay.css">
+<style>
+  @font-face { font-family: 'Luckiest Guy'; src: url(fonts/luckiest-guy-latin-400-normal.woff2) format('woff2'); }
+  html, body { height: 100%; }
+  body { display: grid; place-items: center; }
+  .w { display: grid; justify-items: center; gap: 4px; text-align: center; font-family: 'Luckiest Guy', Sora, sans-serif; color: #fff; letter-spacing: .02em;
+    --ink: rgba(70, 20, 120, .95); text-shadow: 0 3px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink), 0 0 18px rgba(180, 92, 255, .55); }
+  .title { font-size: 34px; text-transform: uppercase; max-width: 90vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .art { position: relative; width: 150px; height: 150px; display: grid; place-items: center; }
+  .art::before { content: ''; position: absolute; inset: 14%; border-radius: 50%; background: radial-gradient(circle, rgba(124,92,255,.5), rgba(0,224,198,.12) 60%, transparent 72%); filter: blur(8px); animation: glow 3s ease-in-out infinite; }
+  .art img { position: relative; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 10px 16px rgba(0,0,0,.45)); animation: float 3.2s ease-in-out infinite; }
+  .art .none { position: relative; font-size: 80px; text-shadow: none; }
+  .count { font-size: 40px; color: #ffd84d; --ink: rgba(90, 50, 0, .95); }
+  .bar { width: 240px; height: 16px; border-radius: 99px; background: rgba(10, 8, 30, .65); border: 2px solid rgba(255,255,255,.75); overflow: hidden; margin-top: 4px; box-shadow: 0 6px 16px rgba(0,0,0,.35); }
+  .bar span { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #7c5cff, #ff4f9a 60%, #ffb547); transition: width .5s cubic-bezier(.2,.9,.3,1); position: relative; }
+  .bar span::after { content: ''; position: absolute; left: 6px; right: 6px; top: 2px; height: 35%; border-radius: 99px; background: rgba(255,255,255,.55); }
+  .no-goal .bar { display: none; }
+  .done .bar span { background: linear-gradient(90deg, #2fe39a, #00e0c6); }
+  .done .count { color: #7dffb8; --ink: rgba(0, 70, 40, .95); }
+  .bump { animation: bump .45s cubic-bezier(.2,1.6,.4,1); }
+  .party { position: absolute; inset: 0; pointer-events: none; }
+  .party i { position: absolute; left: 50%; top: 45%; width: 10px; height: 6px; border-radius: 2px; animation: fly 1.4s ease-out forwards; }
+  @keyframes float { 50% { transform: translateY(-6px) rotate(-3deg); } }
+  @keyframes glow { 50% { opacity: .55; transform: scale(1.08); } }
+  @keyframes bump { 40% { transform: scale(1.18); } }
+  @keyframes fly { to { transform: translate(var(--x), var(--y)) rotate(540deg); opacity: 0; } }
+</style></head>
+<body>
+  <div class="w" id="w">
+    <div class="title" id="title"></div>
+    <div class="art" id="art"><div class="none">🎁</div></div>
+    <div class="count" id="count">0</div>
+    <div class="bar"><span id="fill"></span></div>
+  </div>
+  <div class="party" id="party"></div>
+<script src="overlay.js"></script>
+<script>
+  // ?gift=Rose&coins=1&goal=50&title=Rose%20Goal
+  const giftName = CO.str('gift', 'Rose');
+  const giftCoins = CO.num('coins', 0);
+  const goal = Math.max(0, CO.num('goal', 0));
+  const key = giftName.toLowerCase();
+  const w = document.getElementById('w');
+  document.getElementById('title').textContent = CO.str('title', giftName);
+  w.classList.toggle('no-goal', !goal);
+
+  CO.loadGifts().then((gifts) => {
+    const g = gifts.find((x) => x.name.toLowerCase() === key && (!giftCoins || x.coins === giftCoins)) || gifts.find((x) => x.name.toLowerCase() === key);
+    if (g && g.image) document.getElementById('art').innerHTML = `<img src="${CO.esc(g.image)}" referrerpolicy="no-referrer" alt="">`;
+  });
+
+  let last = -1;
+  function set(n) {
+    if (CO.preview && !n && goal) n = Math.round(goal * 0.4);
+    const el = document.getElementById('count');
+    el.textContent = goal ? `${CO.fmt(n)} / ${CO.fmt(goal)}` : CO.fmt(n);
+    document.getElementById('fill').style.width = goal ? Math.min(100, (n / goal) * 100) + '%' : '0';
+    const done = goal && n >= goal;
+    if (last >= 0 && n > last) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+    if (done && last >= 0 && last < goal) party();
+    w.classList.toggle('done', !!done);
+    last = n;
+  }
+  function party() {
+    const box = document.getElementById('party');
+    const cols = ['#ff4f9a', '#ffd84d', '#2fe39a', '#5fd0ff', '#b45cff'];
+    for (let i = 0; i < 60; i++) {
+      const p = document.createElement('i');
+      p.style.background = cols[i % cols.length];
+      p.style.setProperty('--x', (Math.random() - 0.5) * 520 + 'px');
+      p.style.setProperty('--y', (Math.random() - 0.7) * 420 + 'px');
+      p.style.animationDelay = Math.random() * 0.2 + 's';
+      box.appendChild(p);
+      setTimeout(() => p.remove(), 1800);
+    }
+  }
+  CO.on('giftcounts', (c) => set((c || {})[key] || 0));
+  set(0);
+</script>
+</body></html>

@@ -37,13 +37,14 @@ function start({ port, session, getExtra, getGifts }) {
   const broadcast = (msg) => { for (const ws of wss.clients) send(ws, msg); };
 
   wss.on('connection', (ws) => {
-    send(ws, { type: 'snapshot', stats: session.snapshot(), leaderboard: session.leaderboard(), tops: session.tops, ...(getExtra ? getExtra() : {}) });
+    send(ws, { type: 'snapshot', stats: session.snapshot(), leaderboard: session.leaderboard(), tops: session.tops, giftCounts: session.giftCounts, ...(getExtra ? getExtra() : {}) });
   });
 
   session.on('event', (e) => broadcast({ type: 'event', event: e }));
   session.on('stats', (s) => broadcast({ type: 'stats', stats: s }));
   session.on('leaderboard', (l) => broadcast({ type: 'leaderboard', leaderboard: l }));
   session.on('tops', (t) => broadcast({ type: 'tops', tops: t }));
+  session.on('giftcounts', (c) => broadcast({ type: 'giftcounts', giftCounts: c }));
 
   return new Promise((resolve) => {
     server.on('error', (e) => {

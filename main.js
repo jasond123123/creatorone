@@ -161,6 +161,7 @@ ipcMain.handle('update:check', () => updater.check());
 ipcMain.handle('update:install', () => updater.install());
 
 /* ---------------- Gift catalogue ---------------- */
+ipcMain.handle('gifts:list', () => gifts.get().gifts.map((g) => ({ name: g.name, coins: g.coins })));
 ipcMain.handle('gifts:info', () => ({ count: gifts.count(), fetchedAt: gifts.get().fetchedAt }));
 ipcMain.handle('gifts:refresh', async () => { await gifts.refresh(true); return { count: gifts.count(), fetchedAt: gifts.get().fetchedAt }; });
 
@@ -241,7 +242,8 @@ ipcMain.handle('tiktok:connect', async (_e, username) => {
 ipcMain.handle('tiktok:disconnect', () => session.disconnect());
 ipcMain.handle('tiktok:snapshot', () => ({ stats: session.snapshot(), leaderboard: session.leaderboard(), tops: session.tops }));
 ipcMain.handle('tiktok:resetTops', () => { session.tops = { gift: null, streak: null }; session.emit('tops', session.tops); });
-ipcMain.handle('tiktok:simulate', (_e, kind, giftName) => session.simulate(kind, giftName));
+ipcMain.handle('tiktok:simulate', (_e, kind, giftName, giftCoins) => session.simulate(kind, giftName, giftCoins));
+ipcMain.handle('tiktok:resetGiftCount', (_e, name) => session.resetGiftCount(name));
 ipcMain.handle('tiktok:reset', () => session.reset());
 
 /* ---------------- Games Library ---------------- */

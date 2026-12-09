@@ -505,6 +505,13 @@ input::placeholder { color: var(--faint); }
 .ov-title i { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: rgba(0,224,198,.12); color: var(--teal); }
 .ov-title i svg { width: 17px; height: 17px; }
 .ov-card.tall .ov-prev { height: 320px; }
+.counter-card .ov-prev { height: 240px; }
+.prev-tools { position: absolute; top: 10px; right: 10px; z-index: 2; display: grid; gap: 8px; }
+.prev-tools .icon-btn { background: rgba(10,12,22,.75); }
+.ov-opts.counter-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.counter-opts .c-gift { grid-column: 1 / -1; }
+.counter-opts .select { height: 34px; border-radius: 10px; font-size: 13px; width: 100%; }
+.counter-opts em { font-style: normal; font-weight: 500; }
 /* goal cards: style arrows on the preview */
 .style-nav {
   position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 34px; height: 34px; border-radius: 10px;

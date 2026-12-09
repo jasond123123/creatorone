@@ -45,10 +45,18 @@ class TikTokSession extends EventEmitter {
   reset({ tops = true } = {}) {
     this.stats = { viewers: 0, likes: 0, coins: 0, gifts: 0, follows: 0, shares: 0, comments: 0, startedAt: null };
     this.gifters = new Map(); // id -> {user, coins, gifts}
+    this.giftCounts = {};     // gift name (lower case) -> how many sent this LIVE
     if (tops) this.tops = { gift: null, streak: null };
     this.emit('stats', this.snapshot());
     this.emit('leaderboard', this.leaderboard());
     this.emit('tops', this.tops);
+    this.emit('giftcounts', this.giftCounts);
+  }
+
+  resetGiftCount(name) {
+    const k = String(name || '').toLowerCase();
+    if (k) this.giftCounts[k] = 0; else this.giftCounts = {};
+    this.emit('giftcounts', this.giftCounts);
   }
 
   // Top Gift = biggest single gift send (coins). Top Streak = longest combo of one gift.
@@ -248,6 +256,8 @@ class TikTokSession extends EventEmitter {
     gift = this.withImage(gift);
     this.recordTop(user, gift, count, true);
     const coins = gift.diamonds * count;
+    const gk = String(gift.name || '').toLowerCase();
+    if (gk) { this.giftCounts[gk] = (this.giftCounts[gk] || 0) + count; this.emit('giftcounts', this.giftCounts); }
     this.stats.gifts += count;
     this.stats.coins += coins;
     const g = this.gifters.get(user.id) || { user, coins: 0, gifts: 0 };
@@ -259,7 +269,7 @@ class TikTokSession extends EventEmitter {
   }
 
   // Fake events so overlays can be tested without being LIVE.
-  simulate(kind, giftName) {
+  simulate(kind, giftName, giftCoins) {
     const names = ['luna.vibes', 'jaxon_88', 'mia.creates', 'kobe.aus', 'zara_xo', 'noah.gg', 'ivy.rose'];
     const n = names[Math.floor(Math.random() * names.length)];
     const user = { id: 'test_' + n, handle: n, name: n, avatar: '' };
@@ -280,7 +290,7 @@ class TikTokSession extends EventEmitter {
       this.emit('event', { type: 'like', user, count: 15, test: true });
     } else {
       const pool = giftName ? gifts.filter((x) => x.name.toLowerCase() === String(giftName).toLowerCase()) : gifts;
-      const g = (pool.length ? pool : [{ name: giftName, diamonds: 1 }])[Math.floor(Math.random() * (pool.length || 1))];
+      const g = (pool.length ? pool : [{ name: giftName, diamonds: Math.max(1, Number(giftCoins) || 1) }])[Math.floor(Math.random() * (pool.length || 1))];
       const n = g.diamonds <= 5 ? 1 + Math.floor(Math.random() * 25) : 1 + Math.floor(Math.random() * 3);
       this.addGift(user, { ...g, image: '' }, n, true);
       return;

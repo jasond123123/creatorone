@@ -22,7 +22,7 @@ contextBridge.exposeInMainWorld('c1', {
   history: { get: invoke('history:get'), remove: invoke('history:remove'), onUpdate: listen('history:update') },
   game: { open: invoke('game:open') },
   jar: { get: invoke('jar:get'), reset: invoke('jar:reset'), onUpdate: listen('jar:update') },
-  gifts: { info: invoke('gifts:info'), refresh: invoke('gifts:refresh') },
+  gifts: { list: invoke('gifts:list'), info: invoke('gifts:info'), refresh: invoke('gifts:refresh') },
   app: {
     info: invoke('app:info'),
     openExternal: invoke('app:openExternal'),
@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld('c1', {
     simulate: invoke('tiktok:simulate'),
     reset: invoke('tiktok:reset'),
     resetTops: invoke('tiktok:resetTops'),
+    resetGiftCount: invoke('tiktok:resetGiftCount'),
     onTops: listen('tiktok:tops'),
     onStatus: listen('tiktok:status'),
     onStats: listen('tiktok:stats'),
