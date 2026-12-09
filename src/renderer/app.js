@@ -116,19 +116,30 @@ async function logout() {
 $('#btn-logout').addEventListener('click', logout);
 $('#btn-logout-2').addEventListener('click', logout);
 
+// "Hide my name and picture" (Settings): shows User + a black picture everywhere in the app.
+const BLACK_PFP = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#000"/></svg>');
+function applyIdentity() {
+  const user = state.user;
+  if (!user) return;
+  const hide = !!state.settings.hideIdentity;
+  const name = hide ? 'User' : user.displayName;
+  for (const img of [$('#user-avatar'), $('#set-avatar')]) {
+    img.onerror = () => { img.onerror = null; img.src = 'icon.png'; };
+    img.src = hide ? BLACK_PFP : (user.avatar || 'icon.png');
+  }
+  $('#user-name').textContent = name;
+  $('#set-name').textContent = name;
+  $('#set-handle').textContent = hide ? 'Hidden · Discord' : '@' + user.username + ' \u00b7 Discord';
+  const h = new Date().getHours();
+  $('#home-hello').textContent = `${h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}${hide ? '' : ', ' + user.displayName}`;
+  $('#set-hide-id').checked = hide;
+}
+
 function enterApp(user) {
   state.user = user;
   $('#login').classList.add('hidden');
   $('#shell').classList.remove('hidden');
-  for (const img of [$('#user-avatar'), $('#set-avatar')]) {
-    img.onerror = () => { img.onerror = null; img.src = 'icon.png'; };
-    img.src = user.avatar || 'icon.png';
-  }
-  $('#user-name').textContent = user.displayName;
-  $('#set-name').textContent = user.displayName;
-  $('#set-handle').textContent = '@' + user.username + ' · Discord';
-  const h = new Date().getHours();
-  $('#home-hello').textContent = `${h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}, ${user.displayName}`;
+  applyIdentity();
   $('#home-date').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
   fillSettings();
   $$('[data-connect-form] input').forEach((i) => { if (!i.value) i.value = state.settings.tiktokUsername || ''; });
@@ -747,6 +758,11 @@ function fillSettings() {
   $('#set-apikey').value = state.settings.eulerApiKey || '';
   $('#ov-reset-new').checked = state.settings.resetTopsOnNewStream !== false;
 }
+$('#set-hide-id').addEventListener('change', async (e) => {
+  state.settings = await c1.settings.set({ hideIdentity: e.target.checked });
+  applyIdentity();
+  toast(e.target.checked ? 'Your name and picture are hidden' : 'Your name and picture are showing');
+});
 $('#btn-save-settings').addEventListener('click', async () => {
   state.settings = await c1.settings.set({
     tiktokUsername: $('#set-username').value.trim().replace(/^@/, ''),
