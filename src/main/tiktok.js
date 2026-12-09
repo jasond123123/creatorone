@@ -75,7 +75,10 @@ class TikTokSession extends EventEmitter {
     this.setStatus('connecting');
 
     const { TikTokLiveConnection, WebcastEvent, ControlEvent } = loadLib();
-    const opts = { enableExtendedGiftInfo: true };
+    // Don't download TikTok's room gift list on connect: Euler Stream only signs that request on its
+    // paid Business plan, and the failure stops the whole connection. Gift name/coins/picture come
+    // with every gift event anyway (plus CreatorOne's own gift list).
+    const opts = { enableExtendedGiftInfo: false };
     if (apiKey) opts.signApiKey = apiKey;
     const conn = new TikTokLiveConnection(username, opts);
     this.conn = conn;
@@ -140,6 +143,7 @@ class TikTokSession extends EventEmitter {
       let msg = e?.message || String(e);
       if (name === 'UserOfflineError' || /offline|not.*live/i.test(msg)) msg = `@${username} isn't LIVE right now. Go LIVE first, then connect.`;
       else if (/room ?id/i.test(msg)) msg = `Couldn't find a LIVE for @${username}. Check the username and make sure you're LIVE right now.`;
+      else if (/business plan|requires a .*plan|pricing/i.test(msg)) msg = 'TikTok connection service refused this request. Please update CreatorOne, and if it keeps happening tell your agency.';
       else if (/rate.?limit/i.test(msg)) msg = 'Too many connection attempts. Wait a minute, or add a free Euler Stream API key in Settings.';
       this.setStatus('disconnected', { reason: msg });
       throw new Error(msg);
