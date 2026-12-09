@@ -161,7 +161,7 @@ ipcMain.handle('update:check', () => updater.check());
 ipcMain.handle('update:install', () => updater.install());
 
 /* ---------------- Gift catalogue ---------------- */
-ipcMain.handle('gifts:list', () => gifts.get().gifts.map((g) => ({ name: g.name, coins: g.coins })));
+ipcMain.handle('gifts:list', () => gifts.get().gifts.map((g) => ({ name: g.name, coins: g.coins, image: g.image })));
 ipcMain.handle('gifts:info', () => ({ count: gifts.count(), fetchedAt: gifts.get().fetchedAt }));
 ipcMain.handle('gifts:refresh', async () => { await gifts.refresh(true); return { count: gifts.count(), fetchedAt: gifts.get().fetchedAt }; });
 

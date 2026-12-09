@@ -449,10 +449,10 @@ function refreshGoalCard(card, o, reloadPreview = true) {
 
 /* ---- Gift counters ---- */
 let giftList = [];
-const FALLBACK_GIFTS = [['Rose', 1], ['TikTok', 1], ['Ice Cream Cone', 1], ['Finger Heart', 5], ['Perfume', 20], ['Doughnut', 30], ['Hand Hearts', 100], ['Galaxy', 1000], ['Lion', 29999], ['TikTok Universe', 44999]].map(([name, coins]) => ({ name, coins }));
+const FALLBACK_GIFTS = [['Rose', 1], ['TikTok', 1], ['Ice Cream Cone', 1], ['Finger Heart', 5], ['Perfume', 20], ['Doughnut', 30], ['Hand Hearts', 100], ['Galaxy', 1000], ['Lion', 29999], ['TikTok Universe', 44999]].map(([name, coins]) => ({ name, coins, image: '' }));
 async function loadGiftList() {
   try { giftList = await c1.gifts.list(); } catch { giftList = []; }
-  $$('[data-kind=counter]').forEach((card) => { const o = OVERLAYS.find((x) => x.key === card.dataset.ov); card.querySelector('[data-c=gift]').innerHTML = giftOptions(counterPrefs(o)); });
+  $$('[data-kind=counter]').forEach((card) => { const o = OVERLAYS.find((x) => x.key === card.dataset.ov); card.querySelector('[data-gs-icon]').innerHTML = giftIconHtml(counterPrefs(o)); });
 }
 function counterPrefs(o) {
   const all = state.settings.overlayPrefs || {};
@@ -464,6 +464,85 @@ function giftOptions(p) {
   if (!list.some((g) => `${g.name}|${g.coins}` === cur)) list.unshift({ name: p.gift, coins: p.coins });
   return list.map((g) => `<option value="${esc(g.name + '|' + g.coins)}" ${`${g.name}|${g.coins}` === cur ? 'selected' : ''}>${esc(g.name)} (${fmt(g.coins)} coin${g.coins === 1 ? '' : 's'})</option>`).join('');
 }
+function findGift(name, coins) {
+  const n = String(name || '').toLowerCase();
+  return giftList.find((g) => g.name.toLowerCase() === n && (!coins || g.coins === coins)) || giftList.find((g) => g.name.toLowerCase() === n) || null;
+}
+function giftIconHtml(p) {
+  const g = findGift(p.gift, p.coins);
+  return g?.image ? `<img src="${esc(g.image)}" referrerpolicy="no-referrer" alt="">` : '\u{1F381}';
+}
+
+/* gift search popup (shown above the box) */
+const gsPop = document.createElement('div');
+gsPop.className = 'gs-pop hidden';
+document.body.appendChild(gsPop);
+let gsInput = null, gsItems = [], gsActive = 0;
+function gsSearch(q) {
+  const list = giftList.length ? giftList : FALLBACK_GIFTS;
+  const t = q.trim().toLowerCase();
+  if (!t) return list.slice().sort((a, b) => a.coins - b.coins).slice(0, 8);
+  const starts = [], has = [];
+  for (const g of list) {
+    const n = g.name.toLowerCase();
+    if (n.startsWith(t)) starts.push(g); else if (n.includes(t)) has.push(g);
+  }
+  const byCoins = (a, b) => a.coins - b.coins || a.name.localeCompare(b.name);
+  return [...starts.sort(byCoins), ...has.sort(byCoins)].slice(0, 8);
+}
+function gsRender() {
+  if (!gsInput) return;
+  gsItems = gsSearch(gsInput.value);
+  gsActive = Math.min(gsActive, Math.max(0, gsItems.length - 1));
+  gsPop.innerHTML = gsItems.length ? gsItems.map((g, i) => `
+    <button class="gs-item ${i === gsActive ? 'on' : ''}" data-gi="${i}">
+      <span class="gs-img">${g.image ? `<img src="${esc(g.image)}" referrerpolicy="no-referrer" alt="">` : '\u{1F381}'}</span>
+      <span class="gs-name">${esc(g.name)}</span>
+      <span class="gs-c">${icon('coin', 14)}${fmt(g.coins)}</span>
+    </button>`).join('') : `<div class="gs-empty">No gift called \u201c${esc(gsInput.value)}\u201d</div>`;
+  const r = gsInput.closest('.gift-search').getBoundingClientRect();
+  gsPop.style.left = r.left + 'px';
+  gsPop.style.width = r.width + 'px';
+  gsPop.classList.remove('hidden');
+  const h = gsPop.offsetHeight;
+  gsPop.style.top = (r.top - h - 6 < 8 ? r.bottom + 6 : r.top - h - 6) + 'px'; // above the box (below if no room)
+}
+function gsClose(revert = true) {
+  if (gsInput && revert) { const card = gsInput.closest('[data-kind=counter]'); const o = OVERLAYS.find((x) => x.key === card.dataset.ov); gsInput.value = counterPrefs(o).gift; }
+  gsPop.classList.add('hidden'); gsInput = null;
+}
+function gsPick(g) {
+  const input = gsInput; if (!input || !g) return;
+  const card = input.closest('[data-kind=counter]');
+  const o = OVERLAYS.find((x) => x.key === card.dataset.ov);
+  const p = counterPrefs(o);
+  const autoTitle = !p.title || p.title === p.gift || p.title === `${p.gift} Goal`;
+  p.gift = g.name; p.coins = g.coins;
+  if (autoTitle) { p.title = p.goal ? `${g.name} Goal` : g.name; card.querySelector('[data-c=title]').value = p.title; }
+  state.settings.overlayPrefs = { ...(state.settings.overlayPrefs || {}), [o.key]: p };
+  c1.settings.set({ overlayPrefs: state.settings.overlayPrefs });
+  input.value = g.name;
+  card.querySelector('[data-gs-icon]').innerHTML = giftIconHtml(p);
+  card.querySelector('.gs-coins').innerHTML = `${icon('coin', 14)}${fmt(g.coins)}`;
+  card.querySelector('[data-url]').value = counterUrl(o);
+  card.querySelector('iframe').src = withPreview(counterUrl(o, true));
+  gsClose(false);
+  input.blur();
+}
+document.addEventListener('focusin', (e) => { if (e.target.matches('[data-gs]')) { gsInput = e.target; gsActive = 0; e.target.select(); gsRender(); } });
+document.addEventListener('input', (e) => { if (e.target.matches('[data-gs]')) { gsInput = e.target; gsActive = 0; gsRender(); } });
+document.addEventListener('keydown', (e) => {
+  if (!gsInput || e.target !== gsInput) return;
+  if (e.key === 'ArrowDown') { e.preventDefault(); gsActive = Math.min(gsItems.length - 1, gsActive + 1); gsRender(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); gsActive = Math.max(0, gsActive - 1); gsRender(); }
+  else if (e.key === 'Enter') { e.preventDefault(); gsPick(gsItems[gsActive]); }
+  else if (e.key === 'Escape') { gsClose(); gsInput?.blur(); }
+});
+gsPop.addEventListener('mousedown', (e) => { e.preventDefault(); const b = e.target.closest('[data-gi]'); if (b) gsPick(gsItems[Number(b.dataset.gi)]); });
+document.addEventListener('mousedown', (e) => { if (gsInput && !e.target.closest('.gift-search') && !e.target.closest('.gs-pop')) gsClose(); });
+document.querySelector('.content').addEventListener('scroll', () => gsInput && gsRender(), true);
+addEventListener('resize', () => gsInput && gsRender());
+
 function counterUrl(o, local = false) {
   const p = counterPrefs(o);
   const q = new URLSearchParams({ gift: p.gift, coins: p.coins, goal: p.goal, title: p.title });
@@ -484,7 +563,13 @@ function counterCardHtml(o) {
       <div class="ov-body">
         <div class="ov-title"><i>${icon(o.icon)}</i><div><h3>${o.name}</h3><div class="muted tiny">${o.desc}</div></div></div>
         <div class="ov-opts counter-opts">
-          <label class="c-gift">Gift<select class="select" data-c="gift">${giftOptions(p)}</select></label>
+          <label class="c-gift">Gift
+            <div class="gift-search">
+              <span class="gs-icon" data-gs-icon>${giftIconHtml(p)}</span>
+              <input data-gs value="${esc(p.gift)}" placeholder="Search for a gift…" autocomplete="off" spellcheck="false">
+              <span class="gs-coins">${icon('coin', 14)}${fmt(p.coins)}</span>
+            </div>
+          </label>
           <label><span>Goal <em class="muted">(0 = none)</em></span><input data-c="goal" value="${esc(p.goal)}" inputmode="numeric"></label>
           <label>Title<input data-c="title" value="${esc(p.title)}"></label>
         </div>

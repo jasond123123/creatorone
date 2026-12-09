@@ -510,6 +510,20 @@ input::placeholder { color: var(--faint); }
 .prev-tools .icon-btn { background: rgba(10,12,22,.75); }
 .ov-opts.counter-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .counter-opts .c-gift { grid-column: 1 / -1; }
+.gift-search { position: relative; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px 0 6px; border-radius: 12px; border: 1px solid var(--line-hi); background: rgba(8,10,20,.55); transition: .15s; }
+.gift-search:focus-within { border-color: rgba(124,92,255,.8); box-shadow: 0 0 0 3px rgba(124,92,255,.2); }
+.gift-search input { border: 0 !important; box-shadow: none !important; background: none; height: 36px; padding: 0; flex: 1; min-width: 0; font-size: 13.5px; color: var(--text); font-weight: 600; }
+.gs-icon { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: rgba(255,255,255,.06); flex: none; font-size: 17px; overflow: hidden; }
+.gs-icon img { width: 26px; height: 26px; object-fit: contain; }
+.gs-coins { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--amber); flex: none; }
+.gs-pop { position: fixed; z-index: 70; padding: 6px; border-radius: 14px; background: rgba(20,24,46,.98); border: 1px solid rgba(124,92,255,.55); box-shadow: 0 20px 44px rgba(0,0,0,.55); display: grid; gap: 2px; max-height: 360px; overflow-y: auto; }
+.gs-item { display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 6px; border: 0; border-radius: 10px; background: none; color: var(--text); text-align: left; transition: background .1s; }
+.gs-item:hover, .gs-item.on { background: rgba(124,92,255,.22); }
+.gs-img { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: rgba(255,255,255,.06); flex: none; font-size: 20px; }
+.gs-img img { width: 32px; height: 32px; object-fit: contain; }
+.gs-name { flex: 1; min-width: 0; font-weight: 600; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gs-c { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 700; color: var(--amber); }
+.gs-empty { padding: 12px; color: var(--muted); font-size: 13px; text-align: center; }
 .counter-opts .select { height: 34px; border-radius: 10px; font-size: 13px; width: 100%; }
 .counter-opts em { font-style: normal; font-weight: 500; }
 /* goal cards: style arrows on the preview */
