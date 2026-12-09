@@ -489,6 +489,9 @@ input::placeholder { color: var(--faint); }
 .ov-title { display: flex; align-items: center; gap: 10px; }
 .ov-title i { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: rgba(0,224,198,.12); color: var(--teal); }
 .ov-title i svg { width: 17px; height: 17px; }
+.ov-card.tall .ov-prev { height: 320px; }
+.ov-actions { display: flex; align-items: center; gap: 8px; }
+.ov-actions .tiny { margin-left: auto; }
 .ov-opts { display: flex; gap: 10px; flex-wrap: wrap; }
 .ov-opts label { display: grid; gap: 4px; font-size: 11.5px; color: var(--muted); font-weight: 600; flex: 1; min-width: 100px; }
 .ov-opts input { height: 34px; border-radius: 10px; font-size: 13px; }

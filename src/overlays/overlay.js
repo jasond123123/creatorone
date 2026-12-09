@@ -41,6 +41,9 @@
       let msg; try { msg = JSON.parse(m.data); } catch { return; }
       if (msg.type === 'snapshot') { emit('stats', msg.stats); emit('leaderboard', msg.leaderboard); emit('tops', msg.tops || {}); }
       if (msg.type === 'tops') emit('tops', msg.tops || {});
+      if (msg.type === 'snapshot' && msg.jar) emit('jar-snapshot', msg.jar);
+      if (msg.type === 'jar-add') emit('jar-add', msg);
+      if (msg.type === 'jar-reset') emit('jar-reset', msg);
       if (msg.type === 'stats') emit('stats', msg.stats);
       if (msg.type === 'leaderboard') emit('leaderboard', msg.leaderboard);
       if (msg.type === 'event') emit(msg.event.type, msg.event);

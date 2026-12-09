@@ -3,9 +3,6 @@
 name: Publish overlays website
 
 on:
-  push:
-    branches: [main]
-    paths: ['src/overlays/**', '.github/workflows/pages.yml', 'site/**']
   workflow_dispatch:
 
 permissions:

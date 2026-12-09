@@ -335,6 +335,8 @@ function renderLeaders() {
 
 /* ================= Overlays ================= */
 const OVERLAYS = [
+  { id: 'coinjar', name: 'Coin Jar', icon: 'gift', desc: 'Gifts drop into a jar and pile up as your viewers send them.',
+    opts: [], actions: true, tall: true },
   { id: 'topgift', name: 'Top Gift', icon: 'gift', desc: 'The viewer who sent the biggest gift.',
     opts: [{ k: 'title', label: 'Title', v: 'Top Gift' }] },
   { id: 'topstreak', name: 'Top Streak', icon: 'trophy', desc: 'The viewer with the longest gift combo streak.',
@@ -369,11 +371,16 @@ function renderOverlays() {
     warn.classList.remove('hidden');
   }
   $('#overlay-grid').innerHTML = OVERLAYS.map((o) => `
-    <div class="card glass ov-card" data-ov="${o.id}">
+    <div class="card glass ov-card ${o.tall ? 'tall' : ''}" data-ov="${o.id}">
       <div class="ov-prev"><iframe src="${withPreview(ovUrl(o, null, true))}" tabindex="-1"></iframe></div>
       <div class="ov-body">
         <div class="ov-title"><i>${icon(o.icon)}</i><div><h3>${o.name}</h3><div class="muted tiny">${o.desc}</div></div></div>
-        <div class="ov-opts">${o.opts.map((p) => `<label>${p.label}<input data-opt="${p.k}" value="${esc(p.v)}" ${p.type === 'number' ? 'inputmode="numeric"' : ''}></label>`).join('')}</div>
+        ${o.opts.length ? `<div class="ov-opts">${o.opts.map((p) => `<label>${p.label}<input data-opt="${p.k}" value="${esc(p.v)}" ${p.type === 'number' ? 'inputmode="numeric"' : ''}></label>`).join('')}</div>` : ''}
+        ${o.actions ? `<div class="ov-actions">
+          <button class="btn btn-ghost btn-sm" data-jar-test>${icon('play')}Test</button>
+          <button class="btn btn-ghost btn-sm danger-text" data-jar-reset>${icon('refresh')}Reset jar</button>
+          <span class="muted tiny" id="jar-info"></span>
+        </div>` : ''}
         <div class="url-row">
           <input readonly data-url value="${ovUrl(o)}">
           <button class="icon-btn" data-copy title="Copy link">${icon('copy')}</button>
@@ -401,6 +408,13 @@ $('#overlay-grid').addEventListener('click', async (e) => {
   const card = e.target.closest('[data-ov]');
   if (!card) return;
   const url = card.querySelector('[data-url]').value;
+  if (e.target.closest('[data-jar-test]')) { c1.tiktok.simulate('gift'); return; }
+  if (e.target.closest('[data-jar-reset]')) {
+    const b = e.target.closest('[data-jar-reset]');
+    if (b.dataset.confirm !== '1') { b.dataset.confirm = '1'; b.lastChild.textContent = 'Click again to empty'; setTimeout(() => { b.dataset.confirm = ''; b.lastChild.textContent = 'Reset jar'; }, 3000); return; }
+    b.dataset.confirm = ''; b.lastChild.textContent = 'Reset jar';
+    await c1.jar.reset(); toast('Coin Jar emptied'); return;
+  }
   if (e.target.closest('[data-copy]')) { await c1.app.copy(url); toast('Overlay link copied'); }
   if (e.target.closest('[data-open]')) c1.app.openExternal(url);
 });
@@ -705,6 +719,11 @@ goalsForm.addEventListener('submit', async (e) => {
   goalsModal.classList.add('hidden');
   toast('Goals saved');
 });
+
+/* ================= Coin Jar info ================= */
+function showJar(j) { const el = $('#jar-info'); if (el && j) el.textContent = j.total ? `${fmt(j.total)} coins in the jar` : 'Jar is empty'; }
+c1.jar.onUpdate(showJar);
+setTimeout(() => c1.jar.get().then(showJar), 500);
 
 /* ================= Past LIVEs ================= */
 let pastLives = [];

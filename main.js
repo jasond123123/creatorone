@@ -12,6 +12,7 @@ const gifts = require('./src/main/gifts');
 const updater = require('./src/main/updater');
 const monthly = require('./src/main/monthly');
 const history = require('./src/main/history');
+const jar = require('./src/main/jar');
 
 // config.json is read from inside the app, then overridden by a config.json placed next to the .exe (if any).
 const CONFIG = (() => {
@@ -88,7 +89,8 @@ app.whenReady().then(async () => {
   gifts.init();
   monthly.attach(session, (m) => send('goals:update', m));
   history.attach(session, (h) => send('history:update', h));
-  overlay = await overlayServer.start({ port: OVERLAY_PORT, session, getGifts: () => gifts.get() });
+  overlay = await overlayServer.start({ port: OVERLAY_PORT, session, getGifts: () => gifts.get(), getExtra: () => ({ jar: jar.snapshot() }) });
+  jar.attach(session, (msg) => { overlay.broadcast?.(msg); send('jar:update', { total: msg.total, top: msg.top }); });
   createWindow();
   updater.init((st) => send('update:status', st));
 });
@@ -118,6 +120,10 @@ ipcMain.on('win:setBounds', (_e, b) => {
 /* ---------------- Monthly goals ---------------- */
 ipcMain.handle('goals:get', () => monthly.summary());
 ipcMain.handle('goals:set', (_e, g) => monthly.setGoals(g));
+
+/* ---------------- Coin Jar ---------------- */
+ipcMain.handle('jar:get', () => { const j = jar.snapshot(); return { total: j.total, top: j.top, count: j.items.length }; });
+ipcMain.handle('jar:reset', () => { jar.reset(); return true; });
 
 /* ---------------- Past LIVEs ---------------- */
 ipcMain.handle('history:get', () => history.get());
