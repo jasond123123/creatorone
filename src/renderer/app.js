@@ -803,7 +803,8 @@ function goalCard(d, g) {
     foot = `Today: ${hm(g.todaySeconds)} / 1h`;
   } else if (value < goal && daysLeft > 0 && d.k !== 'validDays') {
     const per = remaining / daysLeft;
-    foot += ` \u00b7 ${d.k === 'hours' ? (per < 10 ? per.toFixed(1) : Math.ceil(per)) + 'h' : (d.k === 'coins' ? icon('coin', 13) : '') + fmt(Math.ceil(per))}/day`;
+    const perTxt = d.k === 'hours' ? (per < 10 ? per.toFixed(1) : Math.ceil(per)) + 'h/day' : fmt(Math.ceil(per)) + '/day';
+    foot += ` \u00b7 ${d.k === 'coins' ? `<span class="with-coin">${icon('coin', 13)}${perTxt}</span>` : perTxt}`;
   }
   return `<div class="goal ${cls}" style="--c:${d.c};--c2:${d.c2}">
     <div class="goal-top"><i>${icon(d.icon)}</i><span>${d.label}</span><em class="goal-badge">${status}</em></div>
