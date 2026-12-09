@@ -172,7 +172,7 @@ class TikTokSession extends EventEmitter {
     });
     this.emit('status', { status: 'connecting', username, detail: 'Found your LIVE, opening the live data link…' });
     let timer;
-    const timeout = new Promise((_, rej) => { timer = setTimeout(() => rej(Object.assign(new Error(lastErr ? describe(lastErr) : 'TikTok did not open the live data link in time'), { timedOut: true })), 30000); });
+    const timeout = new Promise((_, rej) => { timer = setTimeout(() => rej(Object.assign(new Error(lastErr ? describe(lastErr) : 'TikTok did not open the live data link in time'), { timedOut: true })), 60000); });
     let roomId;
     try { roomId = await Promise.race([client.connect(), timeout]); }
     catch (e) { try { client.disconnect(); } catch {} throw e; }

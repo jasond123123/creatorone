@@ -62,8 +62,8 @@
     if (!imgs.has(url)) { const i = new Image(); i.referrerPolicy = 'no-referrer'; i.src = url; imgs.set(url, i); }
     return imgs.get(url);
   }
-  // Size by gift value: Rose (1) ≈ 14px, 100-coin gift ≈ 25px, Lion/Universe ≈ 36px radius.
-  const radiusFor = (c) => Math.min(36, 12 + Math.log10((c || 1) + 1) * 6.5);
+  // Size by gift value (radius in px): Rose 1 → 14, 5 → 22, 30 → 30, 100 → 36, 1,000 → 47, 5,000 → 55, 30,000+ → 64
+  const radiusFor = (c) => Math.min(64, 14 + 11 * Math.log10(Math.max(1, c || 1)));
   const MAX = 170;
   let pieces = [];
   let queue = [];
