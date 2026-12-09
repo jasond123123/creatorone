@@ -245,7 +245,7 @@ html.maximized .rz { display: none; }
 
 .btn-primary {
   min-width: 132px; color: #fff; text-shadow: 0 1px 1px rgba(20, 10, 60, .35);
-  background: linear-gradient(110deg, #7c5cff 0%, #4f7dff 45%, #19c9d6 80%, #00e0c6 100%) 0 0 / 200% 100%;
+  background: linear-gradient(110deg, #7c5cff 0%, #4f7dff 45%, #19c9d6 80%, #00e0c6 100%) 0 0 / 200% 100% no-repeat border-box;
   border-color: rgba(255,255,255,.14);
   box-shadow: 0 1px 0 rgba(255,255,255,.25) inset, 0 4px 14px -6px rgba(79,125,255,.7);
 }
@@ -288,7 +288,7 @@ html.maximized .rz { display: none; }
 }
 .chip:hover { color: #fff; border-color: rgba(0,224,198,.5); background: rgba(0,224,198,.08); transform: translateY(-1px); }
 .chip:active { transform: scale(.95); }
-.chip.active { color: #fff; background: linear-gradient(110deg, rgba(124,92,255,.35), rgba(0,224,198,.2)); border-color: rgba(124,92,255,.7); box-shadow: 0 4px 14px -8px rgba(124,92,255,.9); }
+.chip.active { color: #fff; background: linear-gradient(110deg, rgba(124,92,255,.35), rgba(0,224,198,.2)) no-repeat border-box; border-color: rgba(124,92,255,.7); box-shadow: 0 4px 14px -8px rgba(124,92,255,.9); }
 .chips { display: flex; gap: 6px; }
 input:not([type]), input[type=text], input[type=password], .select {
   height: 42px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line-hi);
