@@ -120,7 +120,7 @@ window.TUTORIALS = [
     desc: 'Fixes for the most common problems.',
     steps: [
       { t: '"isn\'t LIVE right now"', d: 'Go LIVE on TikTok first, then press Connect. Check the username has no spaces or typos.' },
-      { t: 'Too many connection attempts', d: 'Wait a minute and try again. If it keeps happening, add a free Euler Stream key in Settings.' },
+      { t: 'Too many connection attempts / blocked', d: 'TikTok sometimes blocks for a moment if you connect many times in a row. Wait a minute and try again.' },
       { t: 'Overlays not moving', d: 'Make sure CreatorOne is open and connected. In OBS, refresh the browser source.' },
       { t: 'Gift pictures missing', d: 'On the Overlays page, press Update gifts.' },
       { t: 'Still stuck?', d: 'Ask in the agency Discord with a screenshot of the problem.' },

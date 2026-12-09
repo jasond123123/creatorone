@@ -1,6 +1,6 @@
 {
   "name": "creatorone",
-  "version": "1.13.2",
+  "version": "1.14.0",
   "description": "CreatorOne - agency hub for TikTok LIVE creators",
   "main": "main.js",
   "scripts": {
@@ -11,6 +11,7 @@
   "author": "CreatorOne",
   "dependencies": {
     "electron-updater": "^6.8.11",
+    "piratetok-live-js": "^0.3.0",
     "tiktok-live-connector": "^2.5.0",
     "ws": "^8.23.1"
   },

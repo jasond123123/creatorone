@@ -17,6 +17,11 @@ function userOf(u = {}) {
   };
 }
 
+function isOffline(e) {
+  const t = (e?.constructor?.name || '') + ' ' + (e?.message || '');
+  return /HostNotOnline|UserOffline|not (currently )?live|offline|isn'?t live/i.test(t);
+}
+
 class TikTokSession extends EventEmitter {
   constructor() {
     super();
@@ -73,81 +78,117 @@ class TikTokSession extends EventEmitter {
     this.username = username;
     this.reset({ tops: resetTops });
     this.setStatus('connecting');
+    const myTry = (this.attempt = (this.attempt || 0) + 1);
 
-    const { TikTokLiveConnection, WebcastEvent, ControlEvent } = loadLib();
-    // Don't download TikTok's room gift list on connect: Euler Stream only signs that request on its
-    // paid Business plan, and the failure stops the whole connection. Gift name/coins/picture come
-    // with every gift event anyway (plus CreatorOne's own gift list).
-    const opts = { enableExtendedGiftInfo: false };
-    if (apiKey) opts.signApiKey = apiKey;
-    const conn = new TikTokLiveConnection(username, opts);
+    let info;
+    try {
+      // 1) Direct connection to TikTok (PirateTok): no Euler Stream, no API key.
+      info = await this.connectDirect(username);
+    } catch (e1) {
+      if (myTry !== this.attempt) return this.snapshot();
+      const offline = isOffline(e1);
+      // 2) Backup: Euler Stream, only if an API key is saved in Settings.
+      if (!offline && apiKey) {
+        try { info = await this.connectEuler(username, apiKey); } catch (e2) { return this.fail(username, e2); }
+      } else {
+        return this.fail(username, e1);
+      }
+    }
+    if (myTry !== this.attempt) return this.snapshot();
+    this.stats.startedAt = Date.now();
+    this.setStatus('connected', info || {});
+    return this.snapshot();
+  }
+
+  fail(username, e) {
+    const c = this.conn;
+    this.conn = null;
+    if (c) { try { c.disconnect(); } catch {} }
+    let msg = e?.message || String(e);
+    if (isOffline(e)) msg = `@${username} isn't LIVE right now. Go LIVE first, then connect.`;
+    else if (/not.?found|UserNotFound|ProfileNotFound/i.test(msg + (e?.constructor?.name || ''))) msg = `Couldn't find @${username} on TikTok. Check the username.`;
+    else if (/AgeRestricted|18\+/i.test(msg + (e?.constructor?.name || ''))) msg = `@${username}'s LIVE is 18+ only, so it can't be read without a TikTok login.`;
+    else if (/blocked|DeviceBlocked|TikTokBlocked/i.test(msg + (e?.constructor?.name || ''))) msg = 'TikTok blocked the connection for a moment. Wait a minute and try again.';
+    else if (/room ?id/i.test(msg)) msg = `Couldn't find a LIVE for @${username}. Check the username and make sure you're LIVE right now.`;
+    else if (/business plan|requires a .*plan|pricing/i.test(msg)) msg = 'The backup connection needs a paid Euler Stream plan. Remove the Euler key in Settings and try again.';
+    else if (/rate.?limit/i.test(msg)) msg = 'Too many connection attempts. Wait a minute and try again.';
+    else msg = `Couldn't connect to TikTok: ${msg}`;
+    this.setStatus('disconnected', { reason: msg });
+    throw new Error(msg);
+  }
+
+  // ---- direct connection (piratetok-live-js) ----
+  async connectDirect(username) {
+    const pt = await import('piratetok-live-js');
+    const client = new pt.TikTokLiveClient(username).timeout(15000).maxRetries(8).staleTimeout(90000);
+    const conn = { kind: 'direct', client, disconnect: () => client.disconnect() };
     this.conn = conn;
+    const E = pt.EventType;
+    const mine = () => this.conn === conn;
 
-    conn.on(WebcastEvent.CHAT, (d) => {
-      this.stats.comments++;
-      this.emit('event', { type: 'chat', user: userOf(d.user), text: d.comment || '' });
+    client.on(E.chat, (d) => { if (!mine()) return; this.stats.comments++; this.emit('event', { type: 'chat', user: userOf(d.user), text: d.content || '' }); });
+    client.on(E.gift, (d) => {
+      if (!mine()) return;
+      const g = d.gift || {};
+      const combo = pt.isComboGift(d);
+      this.handleGift({
+        user: d.user,
+        repeatCount: Number(d.repeatCount || 1),
+        repeatEnd: combo ? (pt.isStreakOver(d) ? 1 : 0) : 1,
+        giftDetails: { giftType: combo ? 1 : Number(g.type || 0), giftName: g.name, diamondCount: Number(g.diamondCount || 0), giftImage: g.image },
+      });
     });
+    client.on(E.like, (d) => {
+      if (!mine()) return;
+      const total = Number(d.total || 0), count = Number(d.count || 0);
+      if (total) this.stats.likes = Math.max(this.stats.likes, total); else this.stats.likes += count;
+      this.emit('event', { type: 'like', user: userOf(d.user), count });
+      this.emit('stats', this.snapshot());
+    });
+    client.on(E.roomUserSeq, (d) => { if (!mine()) return; this.stats.viewers = Number(d.viewerCount || d.totalUser || 0); this.emit('stats', this.snapshot()); });
+    client.on(E.follow, (d) => { if (!mine()) return; this.stats.follows++; this.emit('event', { type: 'follow', user: userOf(d.user) }); this.emit('stats', this.snapshot()); });
+    client.on(E.share, (d) => { if (!mine()) return; this.stats.shares++; this.emit('event', { type: 'share', user: userOf(d.user) }); this.emit('stats', this.snapshot()); });
+    client.on(E.join, (d) => { if (!mine()) return; this.emit('event', { type: 'join', user: userOf(d.user) }); });
+    client.on(E.liveEnded, () => { if (mine()) this.setStatus('disconnected', { reason: 'The LIVE has ended.' }); });
+    client.on(E.disconnected, () => { if (mine() && this.status !== 'disconnected') { this.conn = null; this.setStatus('disconnected', { reason: 'Disconnected from TikTok.' }); } });
 
-    conn.on(WebcastEvent.GIFT, (d) => this.handleGift(d));
+    const roomId = await client.connect();
+    // Title and profile picture (optional extra)
+    let title = '', avatar = '';
+    try {
+      const ri = await pt.fetchRoomInfo(roomId, 8000);
+      const r = ri?.data || ri || {};
+      title = r.title || '';
+      avatar = img(r.owner?.avatar_thumb) || img(r.owner?.avatarThumb) || '';
+    } catch {}
+    return { title, avatar };
+  }
 
+  // ---- backup connection through Euler Stream (needs an API key) ----
+  async connectEuler(username, apiKey) {
+    const { TikTokLiveConnection, WebcastEvent, ControlEvent } = loadLib();
+    // enableExtendedGiftInfo stays off: Euler only signs the gift-list request on its paid Business plan.
+    const conn = new TikTokLiveConnection(username, { enableExtendedGiftInfo: false, signApiKey: apiKey });
+    this.conn = conn;
+    const mine = () => this.conn === conn;
+    conn.on(WebcastEvent.CHAT, (d) => { if (!mine()) return; this.stats.comments++; this.emit('event', { type: 'chat', user: userOf(d.user), text: d.comment || '' }); });
+    conn.on(WebcastEvent.GIFT, (d) => { if (mine()) this.handleGift(d); });
     conn.on(WebcastEvent.LIKE, (d) => {
-      if (d.totalLikeCount) this.stats.likes = Number(d.totalLikeCount);
-      else this.stats.likes += Number(d.likeCount || 0);
+      if (!mine()) return;
+      if (d.totalLikeCount) this.stats.likes = Number(d.totalLikeCount); else this.stats.likes += Number(d.likeCount || 0);
       this.emit('event', { type: 'like', user: userOf(d.user), count: Number(d.likeCount || 0) });
       this.emit('stats', this.snapshot());
     });
-
-    conn.on(WebcastEvent.ROOM_USER, (d) => {
-      this.stats.viewers = Number(d.viewerCount || 0);
-      this.emit('stats', this.snapshot());
-    });
-
-    conn.on(WebcastEvent.FOLLOW, (d) => {
-      this.stats.follows++;
-      this.emit('event', { type: 'follow', user: userOf(d.user) });
-      this.emit('stats', this.snapshot());
-    });
-
-    conn.on(WebcastEvent.SHARE, (d) => {
-      this.stats.shares++;
-      this.emit('event', { type: 'share', user: userOf(d.user) });
-      this.emit('stats', this.snapshot());
-    });
-
-    conn.on(WebcastEvent.MEMBER, (d) => {
-      this.emit('event', { type: 'join', user: userOf(d.user) });
-    });
-
-    conn.on(WebcastEvent.STREAM_END, () => {
-      this.setStatus('disconnected', { reason: 'The LIVE has ended.' });
-    });
-
-    conn.on(ControlEvent.DISCONNECTED, () => {
-      if (this.conn === conn && this.status !== 'disconnected') this.setStatus('disconnected', { reason: 'Disconnected from TikTok.' });
-    });
-
-    try {
-      const state = await conn.connect();
-      if (this.conn !== conn) return this.snapshot();
-      const info = state?.roomInfo || conn.roomInfo || {};
-      this.stats.startedAt = Date.now();
-      const owner = info.owner || info.data?.owner || {};
-      this.setStatus('connected', {
-        title: info.title || info.data?.title || '',
-        avatar: img(owner.avatar_thumb) || img(owner.avatarThumb) || '',
-      });
-      return this.snapshot();
-    } catch (e) {
-      if (this.conn === conn) this.conn = null;
-      const name = e?.constructor?.name || '';
-      let msg = e?.message || String(e);
-      if (name === 'UserOfflineError' || /offline|not.*live/i.test(msg)) msg = `@${username} isn't LIVE right now. Go LIVE first, then connect.`;
-      else if (/room ?id/i.test(msg)) msg = `Couldn't find a LIVE for @${username}. Check the username and make sure you're LIVE right now.`;
-      else if (/business plan|requires a .*plan|pricing/i.test(msg)) msg = 'TikTok connection service refused this request. Please update CreatorOne, and if it keeps happening tell your agency.';
-      else if (/rate.?limit/i.test(msg)) msg = 'Too many connection attempts. Wait a minute, or add a free Euler Stream API key in Settings.';
-      this.setStatus('disconnected', { reason: msg });
-      throw new Error(msg);
-    }
+    conn.on(WebcastEvent.ROOM_USER, (d) => { if (!mine()) return; this.stats.viewers = Number(d.viewerCount || 0); this.emit('stats', this.snapshot()); });
+    conn.on(WebcastEvent.FOLLOW, (d) => { if (!mine()) return; this.stats.follows++; this.emit('event', { type: 'follow', user: userOf(d.user) }); this.emit('stats', this.snapshot()); });
+    conn.on(WebcastEvent.SHARE, (d) => { if (!mine()) return; this.stats.shares++; this.emit('event', { type: 'share', user: userOf(d.user) }); this.emit('stats', this.snapshot()); });
+    conn.on(WebcastEvent.MEMBER, (d) => { if (mine()) this.emit('event', { type: 'join', user: userOf(d.user) }); });
+    conn.on(WebcastEvent.STREAM_END, () => { if (mine()) this.setStatus('disconnected', { reason: 'The LIVE has ended.' }); });
+    conn.on(ControlEvent.DISCONNECTED, () => { if (mine() && this.status !== 'disconnected') this.setStatus('disconnected', { reason: 'Disconnected from TikTok.' }); });
+    const state = await conn.connect();
+    const info = state?.roomInfo || conn.roomInfo || {};
+    const owner = info.owner || info.data?.owner || {};
+    return { title: info.title || info.data?.title || '', avatar: img(owner.avatar_thumb) || img(owner.avatarThumb) || '' };
   }
 
   handleGift(d) {
