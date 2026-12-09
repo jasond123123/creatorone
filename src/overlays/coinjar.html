@@ -155,7 +155,7 @@
 
   function drawPiece(b, alpha = 1, scale = 1) {
     const { x, y } = b.position;
-    const r = b.r * scale;
+    const r = Math.max(3, b.r * Math.max(0.05, scale));
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.translate(x, y); ctx.rotate(b.angle);
@@ -179,7 +179,7 @@
     ctx.clearRect(0, 0, W, H);
     drawBack();
     ctx.save(); ctx.clip(PATH);
-    for (const b of pieces) drawPiece(b, 1, Math.min(1, (t - b.born) / 120 + 0.6));
+    for (const b of pieces) drawPiece(b, 1, Math.min(1, Math.max(0, t - b.born) / 120 + 0.6));
     fading = fading.filter((b) => {
       const k = 1 - (t - b.dying) / 400;
       if (k <= 0) { Composite.remove(engine.world, b); return false; }

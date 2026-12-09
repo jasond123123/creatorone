@@ -1,38 +1,76 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><title>Coin Goal</title><link rel="stylesheet" href="overlay.css">
+<html><head><meta charset="utf-8"><title>Goal</title><link rel="stylesheet" href="overlay.css">
 <style>
   body { padding: 20px; }
   .goal { width: 520px; padding: 18px 22px; }
-  .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
-  .title { font-family: Sora; font-weight: 800; font-size: 20px; }
-  .nums { font-family: Sora; font-weight: 800; font-size: 20px; }
+  .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 12px; }
+  .title { display: flex; align-items: center; gap: 10px; font-family: Sora; font-weight: 800; font-size: 20px; }
+  .ico { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; font-size: 18px; }
+  .nums { font-family: Sora; font-weight: 800; font-size: 20px; white-space: nowrap; }
   .nums span { opacity: .6; font-size: 15px; }
   .bar { height: 22px; border-radius: 12px; background: rgba(255,255,255,.1); overflow: hidden; position: relative; }
   .fill { height: 100%; width: 0; border-radius: 12px; transition: width .8s cubic-bezier(.2,.9,.3,1); position: relative; overflow: hidden; }
   .fill::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); animation: shine 2.2s infinite; }
   .pct { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 700; font-size: 12px; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+  /* metric colours */
+  .m-coins .fill, .m-coins .ico { background: linear-gradient(120deg, #ffcf4d, #ff8a3d); }
+  .m-likes .fill, .m-likes .ico { background: linear-gradient(120deg, #ff4f9a, #b45cff); }
+  .m-follows .fill, .m-follows .ico { background: linear-gradient(120deg, #00e0c6, #3d8bff); }
   .done .fill { background: linear-gradient(120deg, #2fe39a, #00e0c6); }
+  .bump { animation: bump .5s cubic-bezier(.2,1.6,.4,1); }
+  .float { position: absolute; font-size: 18px; pointer-events: none; animation: rise 1.2s ease-out forwards; }
   @keyframes shine { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+  @keyframes bump { 40% { transform: scale(1.05); } }
+  @keyframes rise { from { opacity: 1; transform: translateY(0) scale(.8); } to { opacity: 0; transform: translateY(-46px) scale(1.2); } }
 </style></head>
 <body>
-  <div class="goal panel" id="goal">
-    <div class="top"><div class="title" id="title"></div><div class="nums"><b id="cur">0</b> <span>/ <b id="max"></b></span></div></div>
-    <div class="bar"><div class="fill grad" id="fill"></div><div class="pct" id="pct">0%</div></div>
+  <div class="goal panel" id="goal" style="position:relative">
+    <div class="top"><div class="title"><span class="ico" id="ico"></span><span id="title"></span></div><div class="nums"><b id="cur">0</b> <span>/ <b id="max"></b></span></div></div>
+    <div class="bar"><div class="fill" id="fill"></div><div class="pct" id="pct">0%</div></div>
   </div>
 <script src="overlay.js"></script>
 <script>
-  const goal = Math.max(1, CO.num('goal', 1000));
-  document.getElementById('title').textContent = CO.str('title', 'Coin Goal');
-  document.getElementById('max').textContent = CO.fmt(goal);
-  function set(coins) {
-    if (CO.preview && !coins) coins = Math.round(goal * 0.62);
-    const p = Math.min(100, (coins / goal) * 100);
-    document.getElementById('cur').textContent = CO.fmt(coins);
-    document.getElementById('fill').style.width = p + '%';
-    document.getElementById('pct').textContent = Math.floor(p) + '%';
-    document.getElementById('goal').classList.toggle('done', p >= 100);
+  // ?metric=coins | likes | follows   ?goal=1000   ?step=1000 (raise the goal by this much each time it's reached)
+  const METRICS = {
+    coins: { title: 'Coin Goal', icon: '🪙', key: 'coins' },
+    likes: { title: 'Like Goal', icon: '❤️', key: 'likes' },
+    follows: { title: 'Follower Goal', icon: '➕', key: 'follows' },
+  };
+  const metric = METRICS[CO.str('metric', 'coins')] ? CO.str('metric', 'coins') : 'coins';
+  const M = METRICS[metric];
+  const base = Math.max(1, CO.num('goal', metric === 'likes' ? 10000 : 1000));
+  const step = Math.max(0, CO.num('step', 0));
+  const el = document.getElementById('goal');
+  el.classList.add('m-' + metric);
+  document.getElementById('ico').textContent = M.icon;
+  document.getElementById('title').textContent = CO.str('title', M.title);
+
+  let last = 0;
+  function goalFor(v) {
+    if (!step || v < base) return base;
+    return base + Math.ceil((v - base + 1) / step) * step; // next target above the current value
   }
-  CO.on('stats', (s) => set(s.coins || 0));
+  function set(v) {
+    if (CO.preview && !v) v = Math.round(base * 0.62);
+    const goal = goalFor(v);
+    const reached = !step && v >= goal;
+    const p = Math.min(100, (v / goal) * 100);
+    document.getElementById('cur').textContent = CO.fmt(v);
+    document.getElementById('max').textContent = CO.fmt(goal);
+    document.getElementById('fill').style.width = p + '%';
+    document.getElementById('pct').textContent = reached ? 'Goal reached! 🎉' : Math.floor(p) + '%';
+    el.classList.toggle('done', reached);
+    if (v > last && last && !CO.preview) {
+      el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+      if (metric === 'likes') {
+        const h = document.createElement('div'); h.className = 'float'; h.textContent = '❤️';
+        h.style.left = (40 + Math.random() * 440) + 'px'; h.style.top = '10px';
+        el.appendChild(h); setTimeout(() => h.remove(), 1300);
+      }
+    }
+    last = v;
+  }
+  CO.on('stats', (s) => set(s[M.key] || 0));
   set(0);
 </script>
 </body></html>

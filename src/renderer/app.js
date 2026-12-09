@@ -347,16 +347,20 @@ const OVERLAYS = [
     opts: [{ k: 'min', label: 'Min coins', v: '1', type: 'number' }, { k: 'follows', label: 'Follow alerts (1/0)', v: '1', type: 'number' }] },
   { id: 'chat', name: 'Live Chat', icon: 'chat', desc: 'Your LIVE chat as a clean on-screen box.',
     opts: [{ k: 'max', label: 'Messages', v: '8', type: 'number' }] },
-  { id: 'goal', name: 'Coin Goal', icon: 'target', desc: 'Progress bar towards a coin target.',
-    opts: [{ k: 'title', label: 'Title', v: 'Coin Goal' }, { k: 'goal', label: 'Goal', v: '1000', type: 'number' }] },
+  { id: 'goal', key: 'likegoal', name: 'Like Goal', icon: 'heart', desc: 'Progress bar towards a like target for this LIVE.',
+    fixed: { metric: 'likes' },
+    opts: [{ k: 'title', label: 'Title', v: 'Like Goal' }, { k: 'goal', label: 'Goal', v: '10000', type: 'number' }, { k: 'step', label: 'Then raise by', v: '10000', type: 'number' }] },
+  { id: 'goal', key: 'coingoal', name: 'Coin Goal', icon: 'coin', desc: 'Progress bar towards a coin target for this LIVE.',
+    fixed: { metric: 'coins' },
+    opts: [{ k: 'title', label: 'Title', v: 'Coin Goal' }, { k: 'goal', label: 'Goal', v: '1000', type: 'number' }, { k: 'step', label: 'Then raise by', v: '0', type: 'number' }] },
 ];
 const ovLocalBase = () => `http://127.0.0.1:${state.info.overlayPort}/overlay/`;
 const ovBase = () => state.info.overlayBaseUrl || ovLocalBase();
 function ovUrl(o, card, local = false) {
-  const q = new URLSearchParams();
+  const q = new URLSearchParams(o.fixed || {});
   for (const opt of o.opts) {
     const v = card ? card.querySelector(`[data-opt="${opt.k}"]`).value : opt.v;
-    if (v !== '' && v != null) q.set(opt.k, v);
+    if (v !== '' && v != null && !(opt.k === 'step' && Number(v) === 0)) q.set(opt.k, v);
   }
   if (!local && state.info.overlayBaseUrl && Number(state.info.overlayPort) !== 21213) q.set('port', state.info.overlayPort);
   const qs = q.toString();
@@ -371,7 +375,7 @@ function renderOverlays() {
     warn.classList.remove('hidden');
   }
   $('#overlay-grid').innerHTML = OVERLAYS.map((o) => `
-    <div class="card glass ov-card ${o.tall ? 'tall' : ''}" data-ov="${o.id}">
+    <div class="card glass ov-card ${o.tall ? 'tall' : ''}" data-ov="${o.key || o.id}">
       <div class="ov-prev"><iframe src="${withPreview(ovUrl(o, null, true))}" tabindex="-1"></iframe></div>
       <div class="ov-body">
         <div class="ov-title"><i>${icon(o.icon)}</i><div><h3>${o.name}</h3><div class="muted tiny">${o.desc}</div></div></div>
@@ -391,14 +395,14 @@ function renderOverlays() {
 
   $('#home-overlays').innerHTML = OVERLAYS.slice(0, 4).map((o) => `
     <div class="mini-ov"><div class="ico">${icon(o.icon)}</div><div class="t">${o.name}</div>
-    <button class="btn btn-ghost" data-copy-ov="${o.id}" style="height:32px;padding:0 12px">${icon('copy')}Copy link</button></div>`).join('');
+    <button class="btn btn-ghost" data-copy-ov="${o.key || o.id}" style="height:32px;padding:0 12px">${icon('copy')}Copy link</button></div>`).join('');
 }
 
 let ovTimer = 0;
 $('#overlay-grid').addEventListener('input', (e) => {
   const card = e.target.closest('[data-ov]');
   if (!card || !e.target.matches('[data-opt]')) return;
-  const o = OVERLAYS.find((x) => x.id === card.dataset.ov);
+  const o = OVERLAYS.find((x) => (x.key || x.id) === card.dataset.ov);
   const url = ovUrl(o, card);
   card.querySelector('[data-url]').value = url;
   clearTimeout(ovTimer);
@@ -421,7 +425,7 @@ $('#overlay-grid').addEventListener('click', async (e) => {
 $('#home-overlays').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-copy-ov]');
   if (!b) return;
-  await c1.app.copy(ovUrl(OVERLAYS.find((o) => o.id === b.dataset.copyOv)));
+  await c1.app.copy(ovUrl(OVERLAYS.find((o) => (o.key || o.id) === b.dataset.copyOv)));
   toast('Overlay link copied');
 });
 
