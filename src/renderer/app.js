@@ -347,16 +347,92 @@ const OVERLAYS = [
     opts: [{ k: 'min', label: 'Min coins', v: '1', type: 'number' }, { k: 'follows', label: 'Follow alerts (1/0)', v: '1', type: 'number' }] },
   { id: 'chat', name: 'Live Chat', icon: 'chat', desc: 'Your LIVE chat as a clean on-screen box.',
     opts: [{ k: 'max', label: 'Messages', v: '8', type: 'number' }] },
-  { id: 'goal', key: 'likegoal', name: 'Like Goal', icon: 'heart', desc: 'Progress bar towards a like target for this LIVE.',
-    fixed: { metric: 'likes' },
-    opts: [{ k: 'title', label: 'Title', v: 'Like Goal' }, { k: 'goal', label: 'Goal', v: '10000', type: 'number' }, { k: 'step', label: 'Then raise by', v: '10000', type: 'number' }] },
-  { id: 'goal', key: 'coingoal', name: 'Coin Goal', icon: 'coin', desc: 'Progress bar towards a coin target for this LIVE.',
-    fixed: { metric: 'coins' },
-    opts: [{ k: 'title', label: 'Title', v: 'Coin Goal' }, { k: 'goal', label: 'Goal', v: '1000', type: 'number' }, { k: 'step', label: 'Then raise by', v: '0', type: 'number' }] },
+  { id: 'goal', key: 'likegoal', kind: 'goal', metric: 'likes', name: 'Like Goal', icon: 'heart', desc: 'Progress towards a like target for this LIVE.',
+    defaults: { goal: 10000, title: 'LIKE GOAL' }, opts: [] },
+  { id: 'goal', key: 'coingoal', kind: 'goal', metric: 'coins', name: 'Coin Goal', icon: 'coin', desc: 'Progress towards a coin target for this LIVE.',
+    defaults: { goal: 1000, title: 'COIN GOAL' }, opts: [] },
 ];
 const ovLocalBase = () => `http://127.0.0.1:${state.info.overlayPort}/overlay/`;
 const ovBase = () => state.info.overlayBaseUrl || ovLocalBase();
+/* ---- Goal overlays (Like Goal / Coin Goal) ---- */
+const GOAL_STYLES = 5;
+const CUSTOM_DEFAULTS = {
+  font: 'Sora', size: 22, color: '#ffffff', bg: '#0c0e1e', bgAlpha: 78,
+  fill1: '', fill2: '', track: '#ffffff', trackAlpha: 12, pctc: '#ffffff',
+  showTitle: true, showBar: true, showPct: true, para: false,
+};
+const METRIC_FILL = { likes: ['#ff4f9a', '#b45cff'], coins: ['#ffcf4d', '#ff8a3d'] };
+function goalPrefs(o) {
+  const all = state.settings.overlayPrefs || {};
+  const p = all[o.key] || {};
+  return { goal: o.defaults.goal, title: o.defaults.title, when: 'increase', step: o.defaults.goal, style: 1, ...p, custom: { ...CUSTOM_DEFAULTS, fill1: METRIC_FILL[o.metric][0], fill2: METRIC_FILL[o.metric][1], ...(p.custom || {}) } };
+}
+let prefsTimer = 0;
+function saveGoalPrefs(o, prefs) {
+  state.settings.overlayPrefs = { ...(state.settings.overlayPrefs || {}), [o.key]: prefs };
+  clearTimeout(prefsTimer);
+  prefsTimer = setTimeout(() => c1.settings.set({ overlayPrefs: state.settings.overlayPrefs }), 400);
+}
+const hexA = (hex, a) => hex + Math.round(Math.max(0, Math.min(100, a)) * 2.55).toString(16).padStart(2, '0');
+function goalUrl(o, local = false) {
+  const p = goalPrefs(o), c = p.custom, d = CUSTOM_DEFAULTS;
+  const q = new URLSearchParams({ metric: o.metric, goal: p.goal, title: p.title });
+  if (p.when === 'stay') q.set('when', 'stay'); else if (Number(p.step) !== Number(p.goal)) q.set('step', p.step);
+  if (p.style !== 1) q.set('style', p.style);
+  if (c.font !== d.font) q.set('font', c.font);
+  if (Number(c.size) !== d.size) q.set('size', c.size);
+  if (c.color !== d.color) q.set('color', c.color);
+  if (c.bg !== d.bg || Number(c.bgAlpha) !== d.bgAlpha) q.set('bg', hexA(c.bg, c.bgAlpha));
+  if (c.fill1 !== METRIC_FILL[o.metric][0] || c.fill2 !== METRIC_FILL[o.metric][1]) { q.set('fill1', c.fill1); q.set('fill2', c.fill2); }
+  if (c.track !== d.track || Number(c.trackAlpha) !== d.trackAlpha) q.set('track', hexA(c.track, c.trackAlpha));
+  if (c.pctc !== d.pctc) q.set('pctc', c.pctc);
+  if (!c.showTitle) q.set('showTitle', '0');
+  if (!c.showBar) q.set('showBar', '0');
+  if (!c.showPct) q.set('showPct', '0');
+  if (c.para) q.set('para', '1');
+  if (!local && state.info.overlayBaseUrl && Number(state.info.overlayPort) !== 21213) q.set('port', state.info.overlayPort);
+  return (local ? ovLocalBase() : ovBase()) + o.id + '?' + q.toString();
+}
+function goalCardHtml(o) {
+  const p = goalPrefs(o);
+  return `
+    <div class="card glass ov-card goal-card" data-ov="${o.key}" data-kind="goal">
+      <div class="ov-prev">
+        <iframe src="${withPreview(goalUrl(o, true))}" tabindex="-1"></iframe>
+        <button class="style-nav prev" data-style="-1" title="Previous style">${icon('chev')}</button>
+        <button class="style-nav next" data-style="1" title="Next style">${icon('chev')}</button>
+        <div class="style-label">Style ${p.style}/${GOAL_STYLES}</div>
+      </div>
+      <div class="ov-body">
+        <div class="ov-title"><i>${icon(o.icon)}</i><div><h3>${o.name}</h3><div class="muted tiny">${o.desc}</div></div></div>
+        <div class="ov-opts goal-opts">
+          <label>Goal<input data-g="goal" value="${esc(p.goal)}" inputmode="numeric"></label>
+          <label>Title<input data-g="title" value="${esc(p.title)}"></label>
+          <label>When reached<select class="select" data-g="when">
+            <option value="increase" ${p.when === 'increase' ? 'selected' : ''}>Increase goal</option>
+            <option value="stay" ${p.when === 'stay' ? 'selected' : ''}>Stay at goal</option></select></label>
+          <label class="${p.when === 'stay' ? 'hidden' : ''}" data-step-wrap>Increase by<input data-g="step" value="${esc(p.step)}" inputmode="numeric"></label>
+        </div>
+        <div class="url-row">
+          <input readonly data-url value="${goalUrl(o)}">
+          <button class="icon-btn" data-copy title="Copy link">${icon('copy')}</button>
+          <button class="icon-btn" data-open title="Open in browser">${icon('external')}</button>
+        </div>
+        <div class="ov-actions">
+          <button class="btn btn-ghost btn-sm" data-g-test>${icon('play')}Test</button>
+          <button class="btn btn-ghost btn-sm" data-g-custom>${icon('settings')}Customize</button>
+        </div>
+      </div>
+    </div>`;
+}
+function refreshGoalCard(card, o, reloadPreview = true) {
+  card.querySelector('[data-url]').value = goalUrl(o);
+  card.querySelector('.style-label').textContent = `Style ${goalPrefs(o).style}/${GOAL_STYLES}`;
+  if (reloadPreview) { clearTimeout(card._t); card._t = setTimeout(() => { card.querySelector('iframe').src = withPreview(goalUrl(o, true)); }, 300); }
+}
+
 function ovUrl(o, card, local = false) {
+  if (o.kind === 'goal') return goalUrl(o, local);
   const q = new URLSearchParams(o.fixed || {});
   for (const opt of o.opts) {
     const v = card ? card.querySelector(`[data-opt="${opt.k}"]`).value : opt.v;
@@ -374,7 +450,7 @@ function renderOverlays() {
     warn.textContent = `Overlays couldn't start: port ${state.info.overlayPort} is in use by another app. Close it and restart CreatorOne.`;
     warn.classList.remove('hidden');
   }
-  $('#overlay-grid').innerHTML = OVERLAYS.map((o) => `
+  $('#overlay-grid').innerHTML = OVERLAYS.map((o) => o.kind === 'goal' ? goalCardHtml(o) : `
     <div class="card glass ov-card ${o.tall ? 'tall' : ''}" data-ov="${o.key || o.id}">
       <div class="ov-prev"><iframe src="${withPreview(ovUrl(o, null, true))}" tabindex="-1"></iframe></div>
       <div class="ov-body">
@@ -399,7 +475,23 @@ function renderOverlays() {
 }
 
 let ovTimer = 0;
+function onGoalInput(e) {
+  const card = e.target.closest('[data-kind=goal]');
+  if (!card || !e.target.matches('[data-g]')) return false;
+  const o = OVERLAYS.find((x) => x.key === card.dataset.ov);
+  const p = goalPrefs(o);
+  const k = e.target.dataset.g;
+  let v = e.target.value;
+  if (k === 'goal' || k === 'step') v = Math.max(1, Number(String(v).replace(/\D/g, '')) || 1);
+  p[k] = v;
+  if (k === 'when') card.querySelector('[data-step-wrap]').classList.toggle('hidden', v === 'stay');
+  saveGoalPrefs(o, p);
+  refreshGoalCard(card, o);
+  return true;
+}
+$('#overlay-grid').addEventListener('change', (e) => { if (e.target.matches('select[data-g]')) onGoalInput(e); });
 $('#overlay-grid').addEventListener('input', (e) => {
+  if (onGoalInput(e)) return;
   const card = e.target.closest('[data-ov]');
   if (!card || !e.target.matches('[data-opt]')) return;
   const o = OVERLAYS.find((x) => (x.key || x.id) === card.dataset.ov);
@@ -412,6 +504,22 @@ $('#overlay-grid').addEventListener('click', async (e) => {
   const card = e.target.closest('[data-ov]');
   if (!card) return;
   const url = card.querySelector('[data-url]').value;
+  if (card.dataset.kind === 'goal') {
+    const o = OVERLAYS.find((x) => x.key === card.dataset.ov);
+    const nav = e.target.closest('[data-style]');
+    if (nav) {
+      const p = goalPrefs(o);
+      p.style = ((p.style - 1 + Number(nav.dataset.style) + GOAL_STYLES) % GOAL_STYLES) + 1;
+      saveGoalPrefs(o, p); refreshGoalCard(card, o); return;
+    }
+    if (e.target.closest('[data-g-test]')) {
+      if (o.metric === 'likes') for (let i = 0; i < 4; i++) setTimeout(() => c1.tiktok.simulate('like'), i * 150);
+      else c1.tiktok.simulate('gift');
+      card.querySelector('iframe').src = goalUrl(o, true); // show real (non-preview) values while testing
+      return;
+    }
+    if (e.target.closest('[data-g-custom]')) { openCustomize(o, card); return; }
+  }
   if (e.target.closest('[data-jar-test]')) { c1.tiktok.simulate('gift'); return; }
   if (e.target.closest('[data-jar-reset]')) {
     const b = e.target.closest('[data-jar-reset]');
@@ -723,6 +831,67 @@ goalsForm.addEventListener('submit', async (e) => {
   goalsModal.classList.add('hidden');
   toast('Goals saved');
 });
+
+/* ================= Overlay Customize window ================= */
+const custModal = $('#cust-modal');
+const custForm = $('#cust-form');
+let custTarget = null;
+function fillCustomize(c) {
+  for (const [k, v] of Object.entries(c)) {
+    const f = custForm.elements[k];
+    if (!f) continue;
+    if (f.type === 'checkbox') f.checked = !!v; else f.value = v;
+  }
+  custForm.querySelectorAll('[data-show]').forEach((o) => { o.textContent = custForm.elements[o.dataset.show].value + (o.dataset.unit || ''); });
+}
+function readCustomize() {
+  const c = {};
+  for (const k of Object.keys(CUSTOM_DEFAULTS)) {
+    const f = custForm.elements[k];
+    if (!f) continue;
+    c[k] = f.type === 'checkbox' ? f.checked : (f.type === 'range' || f.type === 'number') ? Number(f.value) : f.value;
+  }
+  return c;
+}
+function openCustomize(o, card) {
+  custTarget = { o, card, before: JSON.stringify(goalPrefs(o)) };
+  $('#cust-title').textContent = `${o.name} settings`;
+  fillCustomize(goalPrefs(o).custom);
+  custModal.classList.remove('hidden');
+}
+function applyCustomize() {
+  if (!custTarget) return;
+  const { o, card } = custTarget;
+  const p = goalPrefs(o);
+  p.custom = { ...p.custom, ...readCustomize() };
+  saveGoalPrefs(o, p);
+  refreshGoalCard(card, o);
+  $('#cust-preview').src = withPreview(goalUrl(o, true));
+}
+custForm.addEventListener('input', () => {
+  custForm.querySelectorAll('[data-show]').forEach((o) => { o.textContent = custForm.elements[o.dataset.show].value + (o.dataset.unit || ''); });
+  clearTimeout(custForm._t); custForm._t = setTimeout(applyCustomize, 150);
+});
+custForm.addEventListener('submit', (e) => { e.preventDefault(); applyCustomize(); custModal.classList.add('hidden'); toast('Overlay style saved'); });
+$('#cust-reset').addEventListener('click', () => {
+  if (!custTarget) return;
+  fillCustomize({ ...CUSTOM_DEFAULTS, fill1: METRIC_FILL[custTarget.o.metric][0], fill2: METRIC_FILL[custTarget.o.metric][1] });
+  applyCustomize();
+});
+$('#cust-test').addEventListener('click', () => {
+  if (!custTarget) return;
+  if (custTarget.o.metric === 'likes') for (let i = 0; i < 4; i++) setTimeout(() => c1.tiktok.simulate('like'), i * 150);
+  else c1.tiktok.simulate('gift');
+  $('#cust-preview').src = goalUrl(custTarget.o, true);
+});
+custModal.addEventListener('mousedown', (e) => { if (e.target === custModal) { applyCustomize(); custModal.classList.add('hidden'); } });
+$$('[data-close-cust]').forEach((b) => b.addEventListener('click', () => {
+  // Cancel: put back what it was before opening
+  if (custTarget) { const { o, card, before } = custTarget; saveGoalPrefs(o, JSON.parse(before)); refreshGoalCard(card, o); }
+  custModal.classList.add('hidden');
+}));
+const _openCustomize = openCustomize;
+openCustomize = function (o, card) { _openCustomize(o, card); $('#cust-preview').src = withPreview(goalUrl(o, true)); };
 
 /* ================= Coin Jar info ================= */
 function showJar(j) { const el = $('#jar-info'); if (el && j) el.textContent = j.total ? `${fmt(j.total)} coins in the jar` : 'Jar is empty'; }

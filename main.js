@@ -31,7 +31,7 @@ let overlay = { ok: false };
 const session = new TikTokSession();
 session.giftLookup = (name, coins) => gifts.find(name, coins);
 
-const defaultSettings = { tiktokUsername: '', eulerApiKey: '', autoConnect: false, resetTopsOnNewStream: true, libraryView: 'grid', librarySort: 'name' };
+const defaultSettings = { tiktokUsername: '', eulerApiKey: '', autoConnect: false, resetTopsOnNewStream: true, overlayPrefs: {}, libraryView: 'grid', librarySort: 'name' };
 const getSettings = () => ({ ...defaultSettings, ...store.readJson('settings.json', {}) });
 
 function send(channel, payload) {

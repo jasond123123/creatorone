@@ -1,71 +1,141 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><title>Goal</title><link rel="stylesheet" href="overlay.css">
 <style>
-  body { padding: 20px; }
-  .goal { width: 520px; padding: 18px 22px; }
-  .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 12px; }
-  .title { display: flex; align-items: center; gap: 10px; font-family: Sora; font-weight: 800; font-size: 20px; }
-  .ico { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; font-size: 18px; }
-  .nums { font-family: Sora; font-weight: 800; font-size: 20px; white-space: nowrap; }
-  .nums span { opacity: .6; font-size: 15px; }
-  .bar { height: 22px; border-radius: 12px; background: rgba(255,255,255,.1); overflow: hidden; position: relative; }
-  .fill { height: 100%; width: 0; border-radius: 12px; transition: width .8s cubic-bezier(.2,.9,.3,1); position: relative; overflow: hidden; }
-  .fill::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); animation: shine 2.2s infinite; }
-  .pct { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 700; font-size: 12px; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
-  /* metric colours */
-  .m-coins .fill, .m-coins .ico { background: linear-gradient(120deg, #ffcf4d, #ff8a3d); }
-  .m-likes .fill, .m-likes .ico { background: linear-gradient(120deg, #ff4f9a, #b45cff); }
-  .m-follows .fill, .m-follows .ico { background: linear-gradient(120deg, #00e0c6, #3d8bff); }
-  .done .fill { background: linear-gradient(120deg, #2fe39a, #00e0c6); }
-  .bump { animation: bump .5s cubic-bezier(.2,1.6,.4,1); }
-  .float { position: absolute; font-size: 18px; pointer-events: none; animation: rise 1.2s ease-out forwards; }
+  :root {
+    --font: Sora, sans-serif; --size: 22px; --color: #ffffff; --bg: rgba(12,14,30,.78);
+    --fill1: #ff4f9a; --fill2: #b45cff; --track: rgba(255,255,255,.12); --pctc: #ffffff;
+  }
+  body { padding: 16px; }
+  .w { position: relative; width: 560px; font-family: var(--font); color: var(--color); font-size: var(--size); }
+  .fill { height: 100%; width: 0; background: linear-gradient(90deg, var(--fill1), var(--fill2)); transition: width .8s cubic-bezier(.2,.9,.3,1); position: relative; overflow: hidden; }
+  .fill::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); animation: shine 2.4s infinite; }
+  .bar { position: relative; overflow: hidden; background: var(--track); }
+  .pct { color: var(--pctc); font-weight: 700; font-size: .55em; }
+  .title { font-weight: 800; }
+  .nums b { font-weight: 800; }
+  .muted { opacity: .65; }
+  .no-title .title, .no-title .sep { display: none; }
+  .no-bar .bar { display: none; }
+  .no-pct .pct { display: none; }
+  .para .bar, .para .box { transform: skewX(-14deg); }
+  .para .bar > *, .para .box > * { transform: skewX(14deg); }
+  .done .fill { background: linear-gradient(90deg, #2fe39a, #00e0c6); }
+
+  /* 1: Card */
+  .s1 .box { background: var(--bg); border: 1px solid rgba(140,150,230,.22); border-radius: 20px; padding: .8em 1em; box-shadow: 0 16px 40px rgba(0,0,0,.4); }
+  .s1 .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: .55em; }
+  .s1 .ico { font-size: .9em; margin-right: .35em; }
+  .s1 .bar { height: 1em; border-radius: 99px; }
+  .s1 .fill { border-radius: 99px; }
+  .s1 .pct { position: absolute; inset: 0; display: grid; place-items: center; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+  .s1.para .box { border-radius: 8px; }
+
+  /* 2: Classic (bar on top, text underneath) */
+  .s2 .box { background: var(--bg); padding: 0; }
+  .s2 .bar { height: 1.3em; }
+  .s2 .pct { position: absolute; inset: 0; display: grid; place-items: center; }
+  .s2 .line { padding: .35em .1em; font-size: 1.1em; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+
+  /* 3: Inside (text inside a thick bar) */
+  .s3 .bar { height: 2.2em; border-radius: 14px; border: 2px solid rgba(255,255,255,.2); background: var(--bg); }
+  .s3 .bar .track { position: absolute; inset: 0; background: var(--track); }
+  .s3 .fill { position: absolute; inset: 0 auto 0 0; }
+  .s3 .inside { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 .7em; text-shadow: 0 1px 6px rgba(0,0,0,.7); }
+  .s3.no-bar .bar { display: block; } /* keeps the box, hides the fill */
+  .s3.no-bar .fill, .s3.no-bar .track { display: none; }
+  .s3.para .bar { border-radius: 6px; }
+
+  /* 4: Pill */
+  .s4 .box { display: flex; align-items: center; gap: .55em; background: var(--bg); border-radius: 999px; padding: .35em .9em .35em .35em; box-shadow: 0 12px 30px rgba(0,0,0,.4); }
+  .s4 .badge { width: 1.9em; height: 1.9em; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, var(--fill1), var(--fill2)); font-size: .85em; flex: none; }
+  .s4 .mid { flex: 1; min-width: 0; }
+  .s4 .top { display: flex; justify-content: space-between; font-size: .7em; margin-bottom: .3em; }
+  .s4 .bar { height: .5em; border-radius: 99px; }
+  .s4 .fill { border-radius: 99px; }
+  .s4.para .box { border-radius: 10px; }
+
+  /* 5: Text only */
+  .s5 .line { font-size: 1.2em; text-shadow: 0 3px 0 rgba(0,0,0,.6), 0 0 18px rgba(0,0,0,.5); }
+  .s5 .bar { height: .35em; margin-top: .3em; border-radius: 99px; }
+
+  .bump { animation: bump .45s cubic-bezier(.2,1.6,.4,1); }
+  .float { position: absolute; font-size: 22px; pointer-events: none; animation: rise 1.2s ease-out forwards; }
   @keyframes shine { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
-  @keyframes bump { 40% { transform: scale(1.05); } }
-  @keyframes rise { from { opacity: 1; transform: translateY(0) scale(.8); } to { opacity: 0; transform: translateY(-46px) scale(1.2); } }
+  @keyframes bump { 40% { transform: scale(1.04); } }
+  @keyframes rise { from { opacity: 1; transform: translateY(0) scale(.8); } to { opacity: 0; transform: translateY(-50px) scale(1.25); } }
 </style></head>
 <body>
-  <div class="goal panel" id="goal" style="position:relative">
-    <div class="top"><div class="title"><span class="ico" id="ico"></span><span id="title"></span></div><div class="nums"><b id="cur">0</b> <span>/ <b id="max"></b></span></div></div>
-    <div class="bar"><div class="fill" id="fill"></div><div class="pct" id="pct">0%</div></div>
-  </div>
+  <div class="w" id="w"></div>
 <script src="overlay.js"></script>
 <script>
-  // ?metric=coins | likes | follows   ?goal=1000   ?step=1000 (raise the goal by this much each time it's reached)
+  /* URL options:
+     metric=likes|coins|follows  goal=10000  title=..  when=increase|stay  step=10000
+     style=1..5  font=..  size=22  color=#fff  bg=#rrggbbaa  fill1=..  fill2=..  track=..  pctc=..
+     showTitle=0  showBar=0  showPct=0  para=1 */
   const METRICS = {
-    coins: { title: 'Coin Goal', icon: '🪙', key: 'coins' },
-    likes: { title: 'Like Goal', icon: '❤️', key: 'likes' },
-    follows: { title: 'Follower Goal', icon: '➕', key: 'follows' },
+    likes: { title: 'Like Goal', icon: '❤️', key: 'likes', unit: 'Likes', fill: ['#ff4f9a', '#b45cff'] },
+    coins: { title: 'Coin Goal', icon: '🪙', key: 'coins', unit: 'Coins', fill: ['#ffcf4d', '#ff8a3d'] },
+    follows: { title: 'Follower Goal', icon: '➕', key: 'follows', unit: 'Followers', fill: ['#00e0c6', '#3d8bff'] },
   };
-  const metric = METRICS[CO.str('metric', 'coins')] ? CO.str('metric', 'coins') : 'coins';
+  const P = CO.params;
+  const metric = METRICS[P.get('metric')] ? P.get('metric') : 'likes';
   const M = METRICS[metric];
   const base = Math.max(1, CO.num('goal', metric === 'likes' ? 10000 : 1000));
-  const step = Math.max(0, CO.num('step', 0));
-  const el = document.getElementById('goal');
-  el.classList.add('m-' + metric);
-  document.getElementById('ico').textContent = M.icon;
-  document.getElementById('title').textContent = CO.str('title', M.title);
+  const when = P.get('when') === 'stay' ? 'stay' : 'increase';
+  const step = Math.max(1, CO.num('step', base));
+  const style = Math.min(5, Math.max(1, CO.num('style', 1)));
+  const title = CO.str('title', M.title);
+  const css = (k, v) => v && document.documentElement.style.setProperty(k, v);
+  const safe = (v) => (v && /^[#\w\s(),.%-]+$/.test(v) ? v : null);
+  css('--font', safe(P.get('font')) ? `'${P.get('font')}', Sora, sans-serif` : null);
+  css('--size', P.get('size') ? Math.max(10, Math.min(90, Number(P.get('size')) || 22)) + 'px' : null);
+  css('--color', safe(P.get('color')));
+  css('--bg', safe(P.get('bg')));
+  css('--fill1', safe(P.get('fill1')) || M.fill[0]);
+  css('--fill2', safe(P.get('fill2')) || safe(P.get('fill1')) || M.fill[1]);
+  css('--track', safe(P.get('track')));
+  css('--pctc', safe(P.get('pctc')));
 
-  let last = 0;
+  const w = document.getElementById('w');
+  w.className = `w s${style}` + (P.get('showTitle') === '0' ? ' no-title' : '') + (P.get('showBar') === '0' ? ' no-bar' : '') +
+    (P.get('showPct') === '0' ? ' no-pct' : '') + (P.get('para') === '1' ? ' para' : '');
+  const T = CO.esc(title), U = M.unit;
+  const templates = {
+    1: `<div class="box"><div class="row"><div class="title"><span class="ico">${M.icon}</span>${T}</div><div class="nums"><b data-cur>0</b> <span class="muted">/ <span data-max></span></span></div></div>
+        <div class="bar"><div class="fill" data-fill></div><div class="pct" data-pct></div></div></div>`,
+    2: `<div class="box"><div class="bar"><div class="fill" data-fill></div><div class="pct" data-pct></div></div></div>
+        <div class="line"><span class="title">${T}</span><span class="sep"> - </span><b data-cur>0</b> / <span data-max></span> ${U}</div>`,
+    3: `<div class="bar"><div class="track"></div><div class="fill" data-fill></div>
+        <div class="inside"><span><span class="title">${T}</span></span><span><b data-cur>0</b> / <span data-max></span> <span class="pct" data-pct></span></span></div></div>`,
+    4: `<div class="box"><div class="badge">${M.icon}</div><div class="mid"><div class="top"><span class="title">${T}</span><span class="pct" data-pct></span></div>
+        <div class="bar"><div class="fill" data-fill></div></div></div><div class="nums"><b data-cur>0</b> <span class="muted">/ <span data-max></span></span></div></div>`,
+    5: `<div class="line"><span class="title">${T}:</span> <b data-cur>0</b> / <span data-max></span> ${U} <span class="pct" data-pct></span></div>
+        <div class="bar"><div class="fill" data-fill></div></div>`,
+  };
+  w.innerHTML = templates[style];
+  const $ = (s) => w.querySelector(s);
+
   function goalFor(v) {
-    if (!step || v < base) return base;
-    return base + Math.ceil((v - base + 1) / step) * step; // next target above the current value
+    if (when === 'stay' || v < base) return base;
+    return base + Math.ceil((v - base + 1) / step) * step;
   }
+  let last = 0;
   function set(v) {
     if (CO.preview && !v) v = Math.round(base * 0.62);
     const goal = goalFor(v);
-    const reached = !step && v >= goal;
+    const reached = when === 'stay' && v >= goal;
     const p = Math.min(100, (v / goal) * 100);
-    document.getElementById('cur').textContent = CO.fmt(v);
-    document.getElementById('max').textContent = CO.fmt(goal);
-    document.getElementById('fill').style.width = p + '%';
-    document.getElementById('pct').textContent = reached ? 'Goal reached! 🎉' : Math.floor(p) + '%';
-    el.classList.toggle('done', reached);
+    $('[data-cur]').textContent = CO.fmt(v);
+    $('[data-max]').textContent = CO.fmt(goal);
+    $('[data-fill]').style.width = p + '%';
+    const pct = $('[data-pct]'); if (pct) pct.textContent = reached ? '🎉' : Math.floor(p) + '%';
+    w.classList.toggle('done', reached);
     if (v > last && last && !CO.preview) {
-      el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+      w.classList.remove('bump'); void w.offsetWidth; w.classList.add('bump');
       if (metric === 'likes') {
         const h = document.createElement('div'); h.className = 'float'; h.textContent = '❤️';
-        h.style.left = (40 + Math.random() * 440) + 'px'; h.style.top = '10px';
-        el.appendChild(h); setTimeout(() => h.remove(), 1300);
+        h.style.left = (20 + Math.random() * 500) + 'px'; h.style.top = '0px';
+        w.appendChild(h); setTimeout(() => h.remove(), 1300);
       }
     }
     last = v;

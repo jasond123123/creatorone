@@ -404,6 +404,49 @@
     </form>
   </div>
 
+  <div class="modal-back hidden" id="cust-modal">
+    <form class="modal glass cust-modal" id="cust-form" autocomplete="off">
+      <div class="modal-head">
+        <h3 id="cust-title">Overlay settings</h3>
+        <button type="button" class="icon-btn" data-close-cust><i data-icon="x"></i></button>
+      </div>
+      <div class="cust-body">
+        <div class="cust-prev"><iframe id="cust-preview" tabindex="-1"></iframe></div>
+        <div class="cust-fields">
+          <div class="cust-group">
+            <div class="cust-h">Text</div>
+            <label class="crow"><span>Font</span><select class="select" name="font">
+              <option>Sora</option><option>Inter</option><option>Arial</option><option>Impact</option><option>Segoe UI</option>
+              <option>Verdana</option><option>Trebuchet MS</option><option>Georgia</option><option>Comic Sans MS</option><option>Courier New</option></select></label>
+            <label class="crow"><span>Font size</span><input type="range" name="size" min="12" max="60" step="1"><output data-show="size" data-unit="px"></output></label>
+            <label class="crow"><span>Text colour</span><input type="color" name="color"></label>
+            <label class="crow"><span>Percentage colour</span><input type="color" name="pctc"></label>
+          </div>
+          <div class="cust-group">
+            <div class="cust-h">Colours</div>
+            <label class="crow"><span>Background</span><input type="color" name="bg"><input type="range" name="bgAlpha" min="0" max="100" title="See-through"><output data-show="bgAlpha" data-unit="%"></output></label>
+            <label class="crow"><span>Progress colour</span><input type="color" name="fill1"><input type="color" name="fill2" title="Fades into this colour"></label>
+            <label class="crow"><span>Remaining colour</span><input type="color" name="track"><input type="range" name="trackAlpha" min="0" max="100"><output data-show="trackAlpha" data-unit="%"></output></label>
+          </div>
+          <div class="cust-group">
+            <div class="cust-h">Show</div>
+            <label class="toggle"><input type="checkbox" name="showBar" /><span class="sw"></span><span>Progress bar</span></label>
+            <label class="toggle"><input type="checkbox" name="showTitle" /><span class="sw"></span><span>Title</span></label>
+            <label class="toggle"><input type="checkbox" name="showPct" /><span class="sw"></span><span>Percentage</span></label>
+            <label class="toggle"><input type="checkbox" name="para" /><span class="sw"></span><span>Parallelogram shape</span></label>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost btn-sm" id="cust-reset"><i data-icon="refresh"></i>Reset to default</button>
+        <div class="spacer"></div>
+        <button type="button" class="btn btn-ghost" id="cust-test"><i data-icon="play"></i>Test</button>
+        <button type="button" class="btn btn-ghost" data-close-cust>Cancel</button>
+        <button type="submit" class="btn btn-primary">OK</button>
+      </div>
+    </form>
+  </div>
+
   <div class="toasts" id="toasts"></div>
   <script src="icons.js"></script>
   <script src="app.js"></script>
