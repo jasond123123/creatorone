@@ -125,7 +125,6 @@ function enterApp(user) {
     img.src = user.avatar || 'icon.png';
   }
   $('#user-name').textContent = user.displayName;
-  $('#user-handle').textContent = '@' + user.username;
   $('#set-name').textContent = user.displayName;
   $('#set-handle').textContent = '@' + user.username + ' · Discord';
   const h = new Date().getHours();
