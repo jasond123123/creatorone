@@ -31,6 +31,7 @@
   --win-radius: 14px;
 }
 html.maximized { --win-radius: 0px; }
+body::before { content: ''; position: fixed; inset: 0; z-index: -1; background: var(--bg); pointer-events: none; }
 /* thin edge around the rounded window */
 body::after {
   content: ''; position: fixed; inset: 0; z-index: 200; pointer-events: none;
@@ -41,8 +42,10 @@ html.maximized body::after { display: none; }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 html { background: transparent; }
+/* The background is painted by body::before (inside the rounded clip). A background on <body> itself
+   would spill onto the whole window canvas and fill the corners. */
 body {
-  margin: 0; background: var(--bg); color: var(--text);
+  margin: 0; background: none; color: var(--text);
   border-radius: var(--win-radius); clip-path: inset(0 round var(--win-radius));
   font: 14px/1.45 Inter, 'Segoe UI', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased; overflow: hidden; user-select: none;
