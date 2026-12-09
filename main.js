@@ -11,6 +11,7 @@ const overlayServer = require('./src/main/overlayServer');
 const gifts = require('./src/main/gifts');
 const updater = require('./src/main/updater');
 const monthly = require('./src/main/monthly');
+const history = require('./src/main/history');
 
 // config.json is read from inside the app, then overridden by a config.json placed next to the .exe (if any).
 const CONFIG = (() => {
@@ -86,6 +87,7 @@ app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(
 app.whenReady().then(async () => {
   gifts.init();
   monthly.attach(session, (m) => send('goals:update', m));
+  history.attach(session, (h) => send('history:update', h));
   overlay = await overlayServer.start({ port: OVERLAY_PORT, session, getGifts: () => gifts.get() });
   createWindow();
   updater.init((st) => send('update:status', st));
@@ -94,6 +96,7 @@ app.whenReady().then(async () => {
 app.on('window-all-closed', async () => {
   await session.disconnect();
   monthly.save();
+  history.finish();
   app.quit();
 });
 
@@ -115,6 +118,10 @@ ipcMain.on('win:setBounds', (_e, b) => {
 /* ---------------- Monthly goals ---------------- */
 ipcMain.handle('goals:get', () => monthly.summary());
 ipcMain.handle('goals:set', (_e, g) => monthly.setGoals(g));
+
+/* ---------------- Past LIVEs ---------------- */
+ipcMain.handle('history:get', () => history.get());
+ipcMain.handle('history:remove', (_e, id) => history.remove(id));
 
 /* ---------------- Updates ---------------- */
 ipcMain.handle('update:get', () => updater.get());

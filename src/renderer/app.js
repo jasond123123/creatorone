@@ -706,6 +706,81 @@ goalsForm.addEventListener('submit', async (e) => {
   toast('Goals saved');
 });
 
+/* ================= Past LIVEs ================= */
+let pastLives = [];
+let pastFilter = 'month';
+const dur = (sec) => { const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60); return h ? `${h}h ${m}m` : `${m}m`; };
+const timeOf = (t) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+
+function pastItem(p) {
+  const d = new Date(p.startedAt);
+  const top = p.topGifters?.[0];
+  const gifters = (p.topGifters || []).map((g, i) => `
+    <li><span class="rk">${i + 1}</span>${avatarHtml(g)}<span class="nm">${esc(g.name)}</span><span class="cn">${icon('coin', 14)}${fmt(g.coins)}</span></li>`).join('');
+  return `<details class="past-item" data-id="${p.id}">
+    <summary>
+      <div class="past-date"><b>${d.getDate()}</b><span>${d.toLocaleDateString(undefined, { month: 'short' })}</span></div>
+      <div class="past-main">
+        <div class="past-title">${d.toLocaleDateString(undefined, { weekday: 'long' })} <span class="muted">${timeOf(p.startedAt)} \u2013 ${timeOf(p.endedAt)}</span></div>
+        <div class="past-sub muted">${p.title ? esc(p.title) + ' \u00b7 ' : ''}@${esc(p.username)}</div>
+      </div>
+      <div class="past-stats">
+        <span title="Length">${icon('clock', 15)}<b>${dur(p.seconds)}</b></span>
+        <span title="Coins" class="coins">${icon('coin', 15)}<b>${fmt(p.coins)}</b></span>
+        <span title="Peak viewers">${icon('eye', 15)}<b>${fmt(p.peakViewers)}</b></span>
+        <span title="Likes">${icon('heart', 15)}<b>${fmt(p.likes)}</b></span>
+        <span title="New followers">${icon('userplus', 15)}<b>${fmt(p.follows)}</b></span>
+      </div>
+      <div class="past-top">${top ? `${avatarHtml(top)}<div><span class="muted tiny">Top gifter</span><b>${esc(top.name)}</b></div>` : '<span class="muted tiny">No gifts</span>'}</div>
+      <i class="past-chev">${icon('more', 16)}</i>
+    </summary>
+    <div class="past-detail">
+      <div class="past-grid">
+        <div><span>Gifts</span><b>${fmt(p.gifts)}</b></div>
+        <div><span>Comments</span><b>${fmt(p.comments)}</b></div>
+        <div><span>Shares</span><b>${fmt(p.shares)}</b></div>
+        <div><span>Coins / hour</span><b>${fmt(Math.round(p.coins / Math.max(p.seconds / 3600, 1 / 60)))}</b></div>
+      </div>
+      <div class="past-gifters">
+        <div class="muted tiny">Top gifters</div>
+        ${gifters ? `<ol>${gifters}</ol>` : '<div class="muted">Nobody sent gifts this stream.</div>'}
+      </div>
+      <div class="row-end"><button class="btn btn-ghost btn-sm danger-text" data-del-past="${p.id}">${icon('trash')}Remove</button></div>
+    </div>
+  </details>`;
+}
+
+function renderPast() {
+  const now = new Date();
+  const inMonth = (p) => { const d = new Date(p.startedAt); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); };
+  const items = pastFilter === 'month' ? pastLives.filter(inMonth) : pastLives;
+  const totS = items.reduce((a, p) => a + p.seconds, 0);
+  const totC = items.reduce((a, p) => a + p.coins, 0);
+  $('#past-summary').textContent = items.length
+    ? `${items.length} stream${items.length === 1 ? '' : 's'} \u00b7 ${dur(totS)} LIVE \u00b7 ${fmt(totC)} coins`
+    : '';
+  $('#past-list').innerHTML = items.length ? items.map(pastItem).join('')
+    : `<div class="empty-mini">${pastLives.length ? 'No streams this month yet.' : 'Your streams will show up here after you go LIVE with CreatorOne connected.'}</div>`;
+}
+c1.history.get().then((h) => { pastLives = h; renderPast(); });
+c1.history.onUpdate((h) => { pastLives = h; renderPast(); });
+$('#past-filter').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-pf]');
+  if (!b) return;
+  pastFilter = b.dataset.pf;
+  $$('#past-filter .chip').forEach((c) => c.classList.toggle('active', c === b));
+  renderPast();
+});
+$('#past-list').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-del-past]');
+  if (!b) return;
+  const id = b.dataset.delPast;
+  if (b.dataset.confirm !== '1') { b.dataset.confirm = '1'; b.lastChild.textContent = 'Click again to remove'; return; }
+  pastLives = await c1.history.remove(id);
+  renderPast();
+  toast('Stream removed');
+});
+
 /* ================= Window buttons ================= */
 $('#winctl').addEventListener('click', (e) => {
   const b = e.target.closest('[data-win]');
