@@ -1,8 +1,11 @@
 # Publishes the stream overlays as a website:
-# https://jasond123123.github.io/creatorone/overlay/<name>
+# https://creatoronelive.com/overlay/<name>
 name: Publish overlays website
 
 on:
+  push:
+    branches: [main]
+    paths: ['src/overlays/**', '.github/workflows/pages.yml', 'site/**']
   workflow_dispatch:
 
 permissions:
