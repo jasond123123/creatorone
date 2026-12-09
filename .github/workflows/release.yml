@@ -19,15 +19,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Tag this version
+      - name: Create the release for this version
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           V="v$(node -p "require('./package.json').version")"
           echo "Version $V"
-          if git ls-remote --exit-code --tags origin "refs/tags/$V" >/dev/null; then
-            echo "Tag $V already exists"
+          if gh release view "$V" >/dev/null 2>&1; then
+            echo "Release $V already exists"
           else
-            git tag "$V" && git push origin "$V"
+            # One release per version; electron-builder then uploads into it
+            # (if it creates it itself, parallel uploads can make duplicates).
+            gh release create "$V" --draft --title "${V#v}" --notes "CreatorOne ${V#v}" --target "$GITHUB_SHA"
           fi
       - name: Install
         run: npm ci || npm install
@@ -35,3 +39,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npx electron-builder --win nsis --publish always
+      - name: Make the release public (apps update from it)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V="v$(node -p "require('./package.json').version")"
+          gh release view "$V" --json assets -q '.assets[].name'
+          gh release edit "$V" --draft=false --latest

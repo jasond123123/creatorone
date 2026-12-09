@@ -1,6 +1,6 @@
 {
   "name": "creatorone",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "description": "CreatorOne - agency hub for TikTok LIVE creators",
   "main": "main.js",
   "scripts": {
@@ -60,7 +60,7 @@
         "provider": "github",
         "owner": "jasond123123",
         "repo": "creatorone",
-        "releaseType": "release"
+        "releaseType": "draft"
       }
     ]
   }
