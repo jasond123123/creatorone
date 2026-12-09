@@ -37,6 +37,8 @@ window.ICONS = {
 };
 
 window.icon = function (name, size = 20) {
+  // The TikTok coin is a picture, not a line icon.
+  if (name === 'coin') return `<img class="coin-ico" src="coin.png" width="${size}" height="${size}" alt="" draggable="false">`;
   const p = window.ICONS[name] || '';
   return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 };

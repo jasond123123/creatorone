@@ -301,7 +301,7 @@ function evRow(e) {
     case 'gift': {
       const big = e.coins >= 100;
       return `<div class="ev gift ${big ? 'big' : ''}">${avatarHtml(e.user)}<div class="body">${who}<div class="what">sent ${e.count > 1 ? e.count + '× ' : ''}${esc(e.gift.name)}</div></div>
-        ${e.gift.image ? `<img class="gimg" src="${esc(e.gift.image)}" referrerpolicy="no-referrer" alt="">` : ''}<span class="tag">${fmt(e.coins)} coins</span></div>`;
+        ${e.gift.image ? `<img class="gimg" src="${esc(e.gift.image)}" referrerpolicy="no-referrer" alt="">` : ''}<span class="tag coin-tag">${icon('coin', 14)}${fmt(e.coins)}</span></div>`;
     }
     case 'chat':
       return `<div class="ev">${avatarHtml(e.user)}<div class="body">${who}<div class="what">${esc(e.text)}</div></div></div>`;
@@ -765,7 +765,7 @@ const GOAL_DEFS = [
   { k: 'validDays', label: 'Valid days', icon: 'target', c: '#00e0c6', c2: '#2fe39a',
     fmt: (v) => String(v), unit: '', left: (r) => `${r} day${r === 1 ? '' : 's'} to go` },
   { k: 'coins', label: 'Coins', icon: 'coin', c: '#ffb547', c2: '#ff7a45',
-    fmt: (v) => fmt(v), unit: '', left: (r) => `${fmt(r)} to go` },
+    fmt: (v) => fmt(v), unit: '', left: (r) => `<span class="with-coin">${icon('coin', 13)}${fmt(r)}</span> to go` },
   { k: 'follows', label: 'New followers', icon: 'userplus', c: '#ff4f9a', c2: '#b45cff',
     fmt: (v) => fmt(v), unit: '', left: (r) => `${fmt(r)} to go` },
 ];
@@ -788,11 +788,11 @@ function goalCard(d, g) {
     foot = `Today: ${hm(g.todaySeconds)} / 1h`;
   } else if (value < goal && daysLeft > 0 && d.k !== 'validDays') {
     const per = remaining / daysLeft;
-    foot += ` \u00b7 ${d.k === 'hours' ? (per < 10 ? per.toFixed(1) : Math.ceil(per)) + 'h' : fmt(Math.ceil(per))}/day`;
+    foot += ` \u00b7 ${d.k === 'hours' ? (per < 10 ? per.toFixed(1) : Math.ceil(per)) + 'h' : (d.k === 'coins' ? icon('coin', 13) : '') + fmt(Math.ceil(per))}/day`;
   }
   return `<div class="goal ${cls}" style="--c:${d.c};--c2:${d.c2}">
     <div class="goal-top"><i>${icon(d.icon)}</i><span>${d.label}</span><em class="goal-badge">${status}</em></div>
-    <div class="goal-val"><b>${d.fmt(value)}</b><span>/ ${d.fmt(goal)}</span></div>
+    <div class="goal-val">${d.k === 'coins' ? icon('coin', 24) : ''}<b>${d.fmt(value)}</b><span>/ ${d.fmt(goal)}</span></div>
     <div class="goal-bar"><span style="width:${pct.toFixed(1)}%"></span><i class="pace" style="left:${pacePct.toFixed(1)}%" title="Where you should be today"></i></div>
     <div class="goal-foot"><span>${foot}</span><span>${Math.floor(pct)}%</span></div>
   </div>`;
@@ -895,7 +895,7 @@ const _openCustomize = openCustomize;
 openCustomize = function (o, card) { _openCustomize(o, card); $('#cust-preview').src = withPreview(goalUrl(o, true)); };
 
 /* ================= Coin Jar info ================= */
-function showJar(j) { const el = $('#jar-info'); if (el && j) el.textContent = j.total ? `${fmt(j.total)} coins in the jar` : 'Jar is empty'; }
+function showJar(j) { const el = $('#jar-info'); if (el && j) el.innerHTML = j.total ? `${icon('coin', 14)} ${fmt(j.total)} in the jar` : 'Jar is empty'; }
 c1.jar.onUpdate(showJar);
 setTimeout(() => c1.jar.get().then(showJar), 500);
 
@@ -932,7 +932,7 @@ function pastItem(p) {
         <div><span>Gifts</span><b>${fmt(p.gifts)}</b></div>
         <div><span>Comments</span><b>${fmt(p.comments)}</b></div>
         <div><span>Shares</span><b>${fmt(p.shares)}</b></div>
-        <div><span>Coins / hour</span><b>${fmt(Math.round(p.coins / Math.max(p.seconds / 3600, 1 / 60)))}</b></div>
+        <div><span>Coins / hour</span><b class="with-coin">${icon('coin', 18)}${fmt(Math.round(p.coins / Math.max(p.seconds / 3600, 1 / 60)))}</b></div>
       </div>
       <div class="past-gifters">
         <div class="muted tiny">Top gifters</div>
@@ -949,8 +949,8 @@ function renderPast() {
   const items = pastFilter === 'month' ? pastLives.filter(inMonth) : pastLives;
   const totS = items.reduce((a, p) => a + p.seconds, 0);
   const totC = items.reduce((a, p) => a + p.coins, 0);
-  $('#past-summary').textContent = items.length
-    ? `${items.length} stream${items.length === 1 ? '' : 's'} \u00b7 ${dur(totS)} LIVE \u00b7 ${fmt(totC)} coins`
+  $('#past-summary').innerHTML = items.length
+    ? `${items.length} stream${items.length === 1 ? '' : 's'} \u00b7 ${dur(totS)} LIVE \u00b7 <span class="with-coin">${icon('coin', 13)}${fmt(totC)}</span>`
     : '';
   $('#past-list').innerHTML = items.length ? items.map(pastItem).join('')
     : `<div class="empty-mini">${pastLives.length ? 'No streams this month yet.' : 'Your streams will show up here after you go LIVE with CreatorOne connected.'}</div>`;

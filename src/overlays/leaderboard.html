@@ -14,7 +14,7 @@
   .row:nth-child(2) .rk { background: linear-gradient(135deg, #eef1ff, #9aa6d6); color: #1b2140; }
   .row:nth-child(3) .rk { background: linear-gradient(135deg, #ffb08a, #c46a3c); color: #2e1205; }
   .nm { flex: 1; font-weight: 700; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .cn { font-family: Sora; font-weight: 800; font-size: 16px; color: #ffcf6b; }
+  .cn { display: flex; align-items: center; gap: 6px; font-family: Sora; font-weight: 800; font-size: 16px; color: #ffcf6b; }
   .cn small { font-size: 11px; opacity: .8; margin-left: 3px; font-family: Inter; font-weight: 700; }
   .empty { padding: 14px; text-align: center; color: rgba(255,255,255,.6); font-weight: 500; }
   @keyframes in { from { opacity: 0; transform: translateX(-10px); } }
@@ -32,7 +32,7 @@
   function render(list) {
     if ((!list || !list.length) && CO.preview) list = CO.SAMPLE_USERS.map((u, i) => ({ user: u, coins: [2450, 1200, 640, 300, 90][i] }));
     list = (list || []).slice(0, limit);
-    const html = list.length ? list.map((g, i) => `<div class="row"><span class="rk">${i + 1}</span>${CO.avatar(g.user)}<span class="nm">${CO.esc(g.user.name)}</span><span class="cn">${CO.fmt(g.coins)}<small>coins</small></span></div>`).join('')
+    const html = list.length ? list.map((g, i) => `<div class="row"><span class="rk">${i + 1}</span>${CO.avatar(g.user)}<span class="nm">${CO.esc(g.user.name)}</span><span class="cn"><img class="coin" src="coin.png" alt=""> ${CO.fmt(g.coins)}</span></div>`).join('')
       : `<div class="empty">Send a gift to get on the board!</div>`;
     if (html !== last) { document.getElementById('rows').innerHTML = html; last = html; }
   }

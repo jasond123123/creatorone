@@ -74,7 +74,7 @@
      showTitle=0  showBar=0  showPct=0  para=1 */
   const METRICS = {
     likes: { title: 'Like Goal', icon: '❤️', key: 'likes', unit: 'Likes', fill: ['#ff4f9a', '#b45cff'] },
-    coins: { title: 'Coin Goal', icon: '🪙', key: 'coins', unit: 'Coins', fill: ['#ffcf4d', '#ff8a3d'] },
+    coins: { title: 'Coin Goal', icon: '<img class="coin" src="coin.png" alt="">', key: 'coins', unit: 'Coins', fill: ['#ffcf4d', '#ff8a3d'] },
     follows: { title: 'Follower Goal', icon: '➕', key: 'follows', unit: 'Followers', fill: ['#00e0c6', '#3d8bff'] },
   };
   const P = CO.params;
@@ -113,6 +113,7 @@
         <div class="bar"><div class="fill" data-fill></div></div>`,
   };
   w.innerHTML = templates[style];
+  if (metric === 'coins') w.querySelectorAll('[data-cur]').forEach((el) => el.insertAdjacentHTML('beforebegin', '<img class="coin" src="coin.png" alt=""> '));
   const $ = (s) => w.querySelector(s);
 
   function goalFor(v) {

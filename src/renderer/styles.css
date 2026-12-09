@@ -68,6 +68,11 @@ button { cursor: pointer; }
 ::-webkit-scrollbar-thumb { background: rgba(130, 140, 200, .2); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-track { background: transparent; }
 
+.coin-ico { display: inline-block; vertical-align: -0.18em; object-fit: contain; flex: none; filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+.with-coin { display: inline-flex; align-items: center; gap: 4px; }
+.coin-tag { display: inline-flex; align-items: center; gap: 4px; }
+.goal-val .coin-ico { align-self: center; margin-right: 2px; }
+
 /* ---------- Background ---------- */
 .bg-fx { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 .blob { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .5; }
@@ -353,6 +358,7 @@ input::placeholder { color: var(--faint); }
 .goal-top { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; font-weight: 600; }
 .goal-top i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--c); }
 .goal-top i svg { width: 15px; height: 15px; }
+.goal-top i .coin-ico, .stat-top i .coin-ico, .ov-title i .coin-ico, .mini-ov .ico .coin-ico { width: 22px; height: 22px; }
 .goal-badge { margin-left: auto; font-style: normal; font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.06); color: var(--muted); }
 .goal.ok .goal-badge { background: rgba(47,227,154,.14); color: var(--green); }
 .goal.behind .goal-badge { background: rgba(255,181,71,.14); color: var(--amber); }

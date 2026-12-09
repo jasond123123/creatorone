@@ -42,11 +42,11 @@
   CO.on('gift', (e) => {
     if (e.coins < min) return;
     push({ user: e.user,
-      text: `sent ${e.count > 1 ? e.count + '× ' : ''}${CO.esc(e.gift.name)} · <b>${CO.fmt(e.coins)} coins</b>`,
+      text: `sent ${e.count > 1 ? e.count + '× ' : ''}${CO.esc(e.gift.name)} · <b><img class="coin" src="coin.png" alt=""> ${CO.fmt(e.coins)}</b>`,
       right: e.gift.image ? `<img class="gimg" src="${CO.esc(e.gift.image)}" referrerpolicy="no-referrer">` : `<div class="gicon grad">🎁</div>` });
   });
   CO.on('follow', (e) => { if (follows) push({ user: e.user, text: 'just followed! 💜', right: '<div class="gicon grad">✨</div>' }); });
 
-  if (CO.preview) push({ user: CO.SAMPLE_USERS[0], text: 'sent 3× Rose · <b>3 coins</b>', right: '<div class="gicon grad">🎁</div>' });
+  if (CO.preview) push({ user: CO.SAMPLE_USERS[0], text: 'sent 3× Rose · <b><img class="coin" src="coin.png" alt=""> 3</b>', right: '<div class="gicon grad">🎁</div>' });
 </script>
 </body></html>
