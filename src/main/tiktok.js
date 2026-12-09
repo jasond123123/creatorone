@@ -59,12 +59,14 @@ class TikTokSession extends EventEmitter {
     this.emit('giftcounts', this.giftCounts);
   }
 
-  // Top Gift = biggest single gift send (coins). Top Streak = longest combo of one gift.
+  // Top Gift = most valuable single gift (its coin value). Top Streak = longest combo of one gift.
   recordTop(user, gift, count, final) {
     let changed = false;
     const coins = gift.diamonds * count;
-    if (final && (!this.tops.gift || coins > this.tops.gift.coins)) {
-      this.tops.gift = { user, gift, count, coins, at: Date.now() };
+    // Top Gift = the most valuable single gift; it shows what ONE of that gift is worth.
+    const value = gift.diamonds || 0;
+    if (final && (!this.tops.gift || value > this.tops.gift.coins)) {
+      this.tops.gift = { user, gift, count, coins: value, at: Date.now() };
       changed = true;
     }
     if (!this.tops.streak || count > this.tops.streak.count) {
