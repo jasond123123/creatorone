@@ -148,6 +148,7 @@ function enterApp(user) {
   $('#lib-sort').value = state.libSort;
   loadLibrary();
   renderOverlays();
+  syncLinks();
   pollGifts();
   loadGiftList();
   c1.tiktok.snapshot().then(({ stats, leaderboard }) => {
@@ -388,6 +389,7 @@ function saveGoalPrefs(o, prefs) {
   state.settings.overlayPrefs = { ...(state.settings.overlayPrefs || {}), [o.key]: prefs };
   clearTimeout(prefsTimer);
   prefsTimer = setTimeout(() => c1.settings.set({ overlayPrefs: state.settings.overlayPrefs }), 400);
+  syncLinks();
 }
 const hexA = (hex, a) => hex + Math.round(Math.max(0, Math.min(100, a)) * 2.55).toString(16).padStart(2, '0');
 function goalUrl(o, local = false) {
@@ -406,6 +408,7 @@ function goalUrl(o, local = false) {
   if (!c.showBar) q.set('showBar', '0');
   if (!c.showPct) q.set('showPct', '0');
   if (c.para) q.set('para', '1');
+  if (!local) q.set('k', ovKey(o));
   if (!local && state.info.overlayBaseUrl && Number(state.info.overlayPort) !== 21213) q.set('port', state.info.overlayPort);
   return (local ? ovLocalBase() : ovBase()) + o.id + '?' + q.toString();
 }
@@ -526,6 +529,7 @@ function gsPick(g) {
   card.querySelector('.gs-coins').innerHTML = `${icon('coin', 14)}${fmt(g.coins)}`;
   card.querySelector('[data-url]').value = counterUrl(o);
   card.querySelector('iframe').src = withPreview(counterUrl(o, true));
+  syncLinks();
   gsClose(false);
   input.blur();
 }
@@ -546,6 +550,7 @@ addEventListener('resize', () => gsInput && gsRender());
 function counterUrl(o, local = false) {
   const p = counterPrefs(o);
   const q = new URLSearchParams({ gift: p.gift, coins: p.coins, goal: p.goal, title: p.title });
+  if (!local) q.set('k', ovKey(o));
   if (!local && state.info.overlayBaseUrl && Number(state.info.overlayPort) !== 21213) q.set('port', state.info.overlayPort);
   return (local ? ovLocalBase() : ovBase()) + 'counter?' + q.toString();
 }
@@ -598,6 +603,7 @@ function onCounterInput(e) {
   clearTimeout(prefsTimer);
   prefsTimer = setTimeout(() => c1.settings.set({ overlayPrefs: state.settings.overlayPrefs }), 400);
   card.querySelector('[data-url]').value = counterUrl(o);
+  syncLinks();
   clearTimeout(card._t); card._t = setTimeout(() => { card.querySelector('iframe').src = withPreview(counterUrl(o, true)); }, 300);
   return true;
 }
@@ -606,15 +612,39 @@ function ovUrl(o, card, local = false) {
   if (o.kind === 'goal') return goalUrl(o, local);
   if (o.kind === 'counter') return counterUrl(o, local);
   const q = new URLSearchParams(o.fixed || {});
+  const vals = simpleOpts(o);
   for (const opt of o.opts) {
-    const v = card ? card.querySelector(`[data-opt="${opt.k}"]`).value : opt.v;
+    const v = vals[opt.k];
     if (v !== '' && v != null && !(opt.k === 'step' && Number(v) === 0)) q.set(opt.k, v);
   }
+  if (!local) q.set('k', ovKey(o));
   if (!local && state.info.overlayBaseUrl && Number(state.info.overlayPort) !== 21213) q.set('port', state.info.overlayPort);
   const qs = q.toString();
   return (local ? ovLocalBase() : ovBase()) + o.id + (qs ? '?' + qs : '');
 }
 const withPreview = (u) => u + (u.includes('?') ? '&' : '?') + 'preview=1';
+const ovKey = (o) => o.key || o.id;
+function simpleOpts(o) {
+  const saved = ((state.settings.overlayPrefs || {})[ovKey(o)] || {}).opts || {};
+  const out = {};
+  for (const opt of o.opts) out[opt.k] = saved[opt.k] ?? opt.v;
+  return out;
+}
+// Tell CreatorOne the current settings of every overlay; overlays already on stream update themselves.
+let linksTimer = 0;
+function syncLinks() {
+  clearTimeout(linksTimer);
+  linksTimer = setTimeout(() => {
+    const links = {};
+    for (const o of OVERLAYS) {
+      const u = new URL(ovUrl(o, null, true));
+      u.searchParams.delete('preview');
+      links[ovKey(o)] = u.searchParams.toString();
+    }
+    state.settings.overlayLinks = links;
+    c1.settings.set({ overlayLinks: links });
+  }, 250);
+}
 
 function renderOverlays() {
   const warn = $('#overlay-warning');
@@ -627,7 +657,7 @@ function renderOverlays() {
       <div class="ov-prev"><iframe src="${withPreview(ovUrl(o, null, true))}" tabindex="-1"></iframe></div>
       <div class="ov-body">
         <div class="ov-title"><i>${icon(o.icon)}</i><div><h3>${o.name}</h3><div class="muted tiny">${o.desc}</div></div></div>
-        ${o.opts.length ? `<div class="ov-opts">${o.opts.map((p) => `<label>${p.label}<input data-opt="${p.k}" value="${esc(p.v)}" ${p.type === 'number' ? 'inputmode="numeric"' : ''}></label>`).join('')}</div>` : ''}
+        ${o.opts.length ? `<div class="ov-opts">${o.opts.map((p) => `<label>${p.label}<input data-opt="${p.k}" value="${esc(simpleOpts(o)[p.k])}" ${p.type === 'number' ? 'inputmode="numeric"' : ''}></label>`).join('')}</div>` : ''}
         ${o.actions ? `<div class="ov-actions">
           <button class="btn btn-ghost btn-sm" data-jar-test>${icon('play')}Test</button>
           <button class="btn btn-ghost btn-sm danger-text" data-jar-reset>${icon('refresh')}Reset jar</button>
@@ -668,8 +698,13 @@ $('#overlay-grid').addEventListener('input', (e) => {
   const card = e.target.closest('[data-ov]');
   if (!card || !e.target.matches('[data-opt]')) return;
   const o = OVERLAYS.find((x) => (x.key || x.id) === card.dataset.ov);
-  const url = ovUrl(o, card);
-  card.querySelector('[data-url]').value = url;
+  const key = ovKey(o), all = state.settings.overlayPrefs || {};
+  const cur = all[key] || {};
+  state.settings.overlayPrefs = { ...all, [key]: { ...cur, opts: { ...(cur.opts || {}), [e.target.dataset.opt]: e.target.value } } };
+  clearTimeout(prefsTimer);
+  prefsTimer = setTimeout(() => c1.settings.set({ overlayPrefs: state.settings.overlayPrefs }), 400);
+  card.querySelector('[data-url]').value = ovUrl(o, card);
+  syncLinks();
   clearTimeout(ovTimer);
   ovTimer = setTimeout(() => { card.querySelector('iframe').src = withPreview(ovUrl(o, card, true)); }, 400);
 });

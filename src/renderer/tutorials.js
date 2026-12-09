@@ -43,7 +43,7 @@ window.TUTORIALS = [
       { t: 'Choose what happens when it is reached', d: '"Increase goal" raises the target by the amount you choose. "Stay at goal" shows Goal reached.' },
       { t: 'Pick a style', d: 'Use the ‹ › arrows on the preview to flip between the 5 styles.' },
       { t: 'Customize it', d: 'Press Customize to change the font, size and colours, or turn the progress bar, title or percentage on and off.' },
-      { t: 'Copy the link again', d: 'Your style is saved in the link, so copy it again after changing anything and update it in TikTok LIVE Studio.' },
+      { t: 'Change it any time', d: 'Changes you make in CreatorOne show up on your stream straight away. You only add the link to TikTok LIVE Studio once.' },
     ],
   },
   {

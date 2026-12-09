@@ -31,7 +31,7 @@ let overlay = { ok: false };
 const session = new TikTokSession();
 session.giftLookup = (name, coins) => gifts.find(name, coins);
 
-const defaultSettings = { hideIdentity: false, tiktokUsername: '', eulerApiKey: '', autoConnect: false, resetTopsOnNewStream: true, overlayPrefs: {}, gamePrefs: {}, libraryView: 'grid', librarySort: 'name' };
+const defaultSettings = { hideIdentity: false, tiktokUsername: '', eulerApiKey: '', autoConnect: false, resetTopsOnNewStream: true, overlayPrefs: {}, overlayLinks: {}, gamePrefs: {}, libraryView: 'grid', librarySort: 'name' };
 const getSettings = () => ({ ...defaultSettings, ...store.readJson('settings.json', {}) });
 
 function send(channel, payload) {
@@ -89,7 +89,7 @@ app.whenReady().then(async () => {
   gifts.init();
   monthly.attach(session, (m) => send('goals:update', m));
   history.attach(session, (h) => send('history:update', h));
-  overlay = await overlayServer.start({ port: OVERLAY_PORT, session, getGifts: () => gifts.get(), getExtra: () => ({ jar: jar.snapshot() }) });
+  overlay = await overlayServer.start({ port: OVERLAY_PORT, session, getGifts: () => gifts.get(), getExtra: () => ({ jar: jar.snapshot(), config: { links: getSettings().overlayLinks || {} } }) });
   jar.attach(session, (msg) => { overlay.broadcast?.(msg); send('jar:update', { total: msg.total, top: msg.top }); });
   createWindow();
   updater.init((st) => send('update:status', st));
@@ -229,6 +229,8 @@ ipcMain.handle('settings:set', (_e, patch) => {
   const next = { ...getSettings() };
   for (const k of allowed) if (patch && k in patch) next[k] = patch[k];
   store.writeJson('settings.json', next);
+  // Overlays already added in TikTok LIVE Studio / OBS pick up new settings straight away.
+  if (patch && 'overlayLinks' in patch) overlay.broadcast?.({ type: 'config', links: next.overlayLinks });
   return next;
 });
 

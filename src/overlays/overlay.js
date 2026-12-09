@@ -23,6 +23,19 @@
     }
   }, true);
 
+  // Live settings: links carry ?k=<overlay>. When the settings for that overlay change in CreatorOne,
+  // the page reloads itself with the new settings, so links added to TikTok LIVE Studio never need re-copying.
+  const myKey = params.get('k');
+  const KEEP = ['k', 'preview', 'port'];
+  const norm = (sp) => { const a = []; sp.forEach((v, k) => { if (!KEEP.includes(k)) a.push([k, v]); }); a.sort((x, y) => (x[0] + '=' + x[1]).localeCompare(y[0] + '=' + y[1])); return new URLSearchParams(a).toString(); };
+  function applyConfig(links) {
+    if (!myKey || !links || typeof links[myKey] !== 'string') return;
+    const want = new URLSearchParams(links[myKey]);
+    if (norm(want) === norm(params)) return;
+    for (const k of KEEP) if (params.has(k)) want.set(k, params.get(k));
+    location.replace(location.pathname + '?' + want.toString());
+  }
+
   const handlers = {};
   function on(type, fn) { (handlers[type] = handlers[type] || []).push(fn); }
   function emit(type, data) { (handlers[type] || []).forEach((fn) => fn(data)); }
@@ -45,6 +58,8 @@
       if (msg.type === 'giftcounts') emit('giftcounts', msg.giftCounts || {});
       if (msg.type === 'snapshot' && msg.jar) emit('jar-snapshot', msg.jar);
       if (msg.type === 'jar-add') emit('jar-add', msg);
+      if (msg.type === 'snapshot' && msg.config) applyConfig(msg.config.links);
+      if (msg.type === 'config') applyConfig(msg.links);
       if (msg.type === 'jar-reset') emit('jar-reset', msg);
       if (msg.type === 'stats') emit('stats', msg.stats);
       if (msg.type === 'leaderboard') emit('leaderboard', msg.leaderboard);
