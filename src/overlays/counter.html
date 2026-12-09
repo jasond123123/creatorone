@@ -1,23 +1,22 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><title>Gift Counter</title><link rel="stylesheet" href="overlay.css">
 <style>
-  @font-face { font-family: 'Luckiest Guy'; src: url(fonts/luckiest-guy-latin-400-normal.woff2) format('woff2'); }
   html, body { height: 100%; }
   body { display: grid; place-items: center; }
-  .w { display: grid; justify-items: center; gap: 4px; text-align: center; font-family: 'Luckiest Guy', Sora, sans-serif; color: #fff; letter-spacing: .02em;
-    --ink: rgba(70, 20, 120, .95); text-shadow: 0 3px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink), 0 0 18px rgba(180, 92, 255, .55); }
-  .title { font-size: 34px; text-transform: uppercase; max-width: 90vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .w { display: grid; justify-items: center; gap: 4px; text-align: center; font-family: Sora, sans-serif; font-weight: 800; color: #f2f3ff; text-transform: uppercase; letter-spacing: .01em;
+    --ink: rgba(8, 10, 24, .85); text-shadow: 0 3px 0 var(--ink), 0 -1px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 8px 22px rgba(0, 0, 0, .55); }
+  .title { font-size: 28px; max-width: 90vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .art { position: relative; width: 150px; height: 150px; display: grid; place-items: center; }
   .art::before { content: ''; position: absolute; inset: 14%; border-radius: 50%; background: radial-gradient(circle, rgba(124,92,255,.5), rgba(0,224,198,.12) 60%, transparent 72%); filter: blur(8px); animation: glow 3s ease-in-out infinite; }
   .art img { position: relative; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 10px 16px rgba(0,0,0,.45)); animation: float 3.2s ease-in-out infinite; }
   .art .none { position: relative; font-size: 80px; text-shadow: none; }
-  .count { font-size: 40px; color: #ffd84d; --ink: rgba(90, 50, 0, .95); }
+  .count { font-size: 34px; color: #ffcf4d; }
   .bar { width: 240px; height: 16px; border-radius: 99px; background: rgba(10, 8, 30, .65); border: 2px solid rgba(255,255,255,.75); overflow: hidden; margin-top: 4px; box-shadow: 0 6px 16px rgba(0,0,0,.35); }
   .bar span { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #7c5cff, #ff4f9a 60%, #ffb547); transition: width .5s cubic-bezier(.2,.9,.3,1); position: relative; }
   .bar span::after { content: ''; position: absolute; left: 6px; right: 6px; top: 2px; height: 35%; border-radius: 99px; background: rgba(255,255,255,.55); }
   .no-goal .bar { display: none; }
   .done .bar span { background: linear-gradient(90deg, #2fe39a, #00e0c6); }
-  .done .count { color: #7dffb8; --ink: rgba(0, 70, 40, .95); }
+  .done .count { color: #7dffb8; }
   .bump { animation: bump .45s cubic-bezier(.2,1.6,.4,1); }
   .party { position: absolute; inset: 0; pointer-events: none; }
   .party i { position: absolute; left: 50%; top: 45%; width: 10px; height: 6px; border-radius: 2px; animation: fly 1.4s ease-out forwards; }
