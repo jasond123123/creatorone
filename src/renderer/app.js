@@ -147,12 +147,13 @@ function enterApp(user) {
 }
 
 /* ================= Navigation ================= */
-const titles = { home: 'Home', live: 'LIVE Dashboard', overlays: 'Overlays', library: 'Library', settings: 'Settings' };
+const titles = { home: 'Home', live: 'LIVE Dashboard', overlays: 'Overlays', library: 'Library', tutorials: 'Tutorials', settings: 'Settings' };
 function go(page) {
   $$('.page').forEach((p) => p.classList.toggle('active', p.dataset.page === page));
   $$('.rail-btn').forEach((b) => b.classList.toggle('active', b.dataset.nav === page));
   $('#user-chip').classList.remove('open');
   if (page === 'library') refreshStorage();
+  if (page === 'tutorials') showTutList();
 }
 document.addEventListener('click', (e) => {
   const nav = e.target.closest('[data-nav]');
@@ -970,6 +971,67 @@ $('#past-list').addEventListener('click', async (e) => {
   pastLives = await c1.history.remove(id);
   renderPast();
   toast('Stream removed');
+});
+
+/* ================= Tutorials ================= */
+const TUT_COLORS = { 'Getting started': '#00e0c6', Overlays: '#7c5cff', Streaming: '#ff4f9a', App: '#ffb547' };
+let tutCat = 'All';
+const tutDone = new Set((() => { try { return JSON.parse(localStorage.getItem('tutDone') || '[]'); } catch { return []; } })());
+function saveTutDone() { try { localStorage.setItem('tutDone', JSON.stringify([...tutDone])); } catch {} }
+
+function renderTutorials() {
+  const cats = ['All', ...new Set(TUTORIALS.map((t) => t.cat))];
+  $('#tut-cats').innerHTML = cats.map((c) => `<button class="chip ${c === tutCat ? 'active' : ''}" data-tcat="${esc(c)}">${esc(c)}</button>`).join('');
+  const f = ($('#tut-filter').value || '').toLowerCase();
+  const list = TUTORIALS.filter((t) => (tutCat === 'All' || t.cat === tutCat) &&
+    (!f || (t.title + ' ' + t.desc + ' ' + t.steps.map((s) => s.t + ' ' + s.d).join(' ')).toLowerCase().includes(f)));
+  $('#tut-grid').innerHTML = list.length ? list.map((t) => `
+    <button class="tut-card" data-tut="${t.id}" style="--c:${TUT_COLORS[t.cat] || '#7c5cff'}">
+      <div class="tut-top"><i>${icon(t.icon, 20)}</i><span class="tut-cat">${esc(t.cat)}</span>${tutDone.has(t.id) ? '<span class="tut-done">Done</span>' : ''}</div>
+      <h3>${esc(t.title)}</h3>
+      <p class="muted">${esc(t.desc)}</p>
+      <div class="tut-meta"><span>${icon('clock', 14)}${t.mins} min</span><span>${t.steps.length} steps</span>${t.video ? `<span>${icon('play', 12)}Video</span>` : ''}</div>
+    </button>`).join('') : `<div class="empty-mini">No tutorials match \u201c${esc(f)}\u201d</div>`;
+}
+function showTutList() {
+  $('#tut-detail').classList.add('hidden');
+  $('#tut-list').classList.remove('hidden');
+  renderTutorials();
+}
+function openTutorial(id) {
+  const t = TUTORIALS.find((x) => x.id === id);
+  if (!t) return;
+  const c = TUT_COLORS[t.cat] || '#7c5cff';
+  $('#tut-detail').innerHTML = `
+    <button class="btn btn-ghost btn-sm tut-back" data-tut-back>${icon('arrowLeft')}All tutorials</button>
+    <div class="tut-hero" style="--c:${c}">
+      <i>${icon(t.icon, 26)}</i>
+      <div><div class="eyebrow" style="color:${c}">${esc(t.cat)} \u00b7 ${t.mins} min</div><h1>${esc(t.title)}</h1><p class="muted">${esc(t.desc)}</p></div>
+    </div>
+    ${t.video ? `<button class="btn btn-ghost tut-video" data-ext="${esc(t.video)}">${icon('play')}Watch the video</button>` : ''}
+    <ol class="tut-steps" style="--c:${c}">
+      ${t.steps.map((s, i) => `<li><span class="n">${i + 1}</span><div><b>${esc(s.t)}</b><p>${esc(s.d)}</p></div></li>`).join('')}
+    </ol>
+    <div class="tut-actions">
+      ${t.go ? `<button class="btn btn-primary" data-nav="${t.go}">${icon('external')}Open ${esc(titles[t.go] || t.go)}</button>` : ''}
+      <button class="btn btn-ghost" data-tut-done="${t.id}">${tutDone.has(t.id) ? 'Marked as done \u2713' : 'Mark as done'}</button>
+    </div>`;
+  $('#tut-list').classList.add('hidden');
+  $('#tut-detail').classList.remove('hidden');
+  $('.page[data-page="tutorials"]').scrollTop = 0;
+}
+$('#tut-grid').addEventListener('click', (e) => { const c = e.target.closest('[data-tut]'); if (c) openTutorial(c.dataset.tut); });
+$('#tut-cats').addEventListener('click', (e) => { const c = e.target.closest('[data-tcat]'); if (c) { tutCat = c.dataset.tcat; renderTutorials(); } });
+$('#tut-filter').addEventListener('input', renderTutorials);
+$('#tut-detail').addEventListener('click', (e) => {
+  if (e.target.closest('[data-tut-back]')) showTutList();
+  const d = e.target.closest('[data-tut-done]');
+  if (d) {
+    const id = d.dataset.tutDone;
+    tutDone.has(id) ? tutDone.delete(id) : tutDone.add(id);
+    saveTutDone();
+    d.textContent = tutDone.has(id) ? 'Marked as done \u2713' : 'Mark as done';
+  }
 });
 
 /* ================= Window buttons ================= */

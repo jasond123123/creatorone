@@ -90,6 +90,7 @@
       <button class="rail-btn" data-nav="live"><i data-icon="radio"></i><span>LIVE</span></button>
       <button class="rail-btn" data-nav="overlays"><i data-icon="layers"></i><span>Overlays</span></button>
       <button class="rail-btn" data-nav="library"><i data-icon="gamepad"></i><span>Library</span><em id="lib-count" class="rail-badge">0</em></button>
+      <button class="rail-btn" data-nav="tutorials"><i data-icon="book"></i><span>Tutorials</span></button>
       <div class="rail-spacer"></div>
       <button class="rail-btn" data-nav="settings"><i data-icon="settings"></i><span>Settings</span></button>
       <div class="rail-ver" id="app-ver">v1.0.0</div>
@@ -297,6 +298,23 @@
         <footer class="lib-foot" id="lib-foot"></footer>
       </section>
 
+      <!-- TUTORIALS -->
+      <section class="page" data-page="tutorials">
+        <div id="tut-list">
+          <div class="page-head">
+            <div>
+              <div class="eyebrow">Learn</div>
+              <h1>Tutorials</h1>
+              <p class="muted">Quick guides to get the most out of CreatorOne.</p>
+            </div>
+            <div class="search tut-search"><i data-icon="search"></i><input id="tut-filter" placeholder="Search tutorials…" /></div>
+          </div>
+          <div class="chips tut-cats" id="tut-cats"></div>
+          <div class="tut-grid" id="tut-grid"></div>
+        </div>
+        <div id="tut-detail" class="hidden"></div>
+      </section>
+
       <!-- SETTINGS -->
       <section class="page" data-page="settings">
         <div class="page-head"><div><div class="eyebrow">CreatorOne</div><h1>Settings</h1></div></div>
@@ -447,6 +465,7 @@
   </div>
 
   <script src="icons.js"></script>
+  <script src="tutorials.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
