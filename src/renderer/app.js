@@ -584,7 +584,7 @@ function renderLibrary() {
   const groups = new Set(state.games.map((g) => g.group).filter(Boolean));
   const inst = state.games.filter((g) => g.installed).length;
   $('#lib-foot').innerHTML = `<span><b>${groups.size}</b> Groups</span><span><b>${state.games.length}</b> Games</span><span><b>${inst}</b> Ready</span><span><b>${state.games.length - inst}</b> Missing</span>`;
-  $('#lib-count').textContent = state.games.length;
+  $('#pc-games-count').textContent = state.games.length;
   $('#group-list').innerHTML = [...groups].map((g) => `<option value="${esc(g)}">`).join('');
 
   const recent = [...state.games].filter((g) => g.lastPlayed).sort((a, b) => b.lastPlayed - a.lastPlayed);
@@ -1032,6 +1032,47 @@ $('#tut-detail').addEventListener('click', (e) => {
     saveTutDone();
     d.textContent = tutDone.has(id) ? 'Marked as done \u2713' : 'Mark as done';
   }
+});
+
+/* ================= LIVE games (placeholders for now) ================= */
+const LIVE_GAMES = [
+  { id: 'drink-ocean', name: 'Drink the Ocean', emoji: '\u{1F30A}', extra: '\u{1F964}', c1: '#0b6bd3', c2: '#00d4ff',
+    desc: 'Viewers help slurp the whole ocean dry, one sip at a time.' },
+  { id: 'clear-snow', name: 'Clear the Snow', emoji: '\u2744\uFE0F', extra: '\u26C4', c1: '#5b7cff', c2: '#c9e6ff',
+    desc: 'Shovel away the snow until the screen is clear.' },
+  { id: 'cut-grass', name: 'Cut the Grass', emoji: '\u{1F33F}', extra: '\u{1F69C}', c1: '#1f9d4c', c2: '#9be15d',
+    desc: 'Mow the overgrown lawn together, row by row.' },
+  { id: 'ball-pit', name: 'Clean the Ball Pit', emoji: '\u{1F534}', extra: '\u{1F7E1}', c1: '#ff4f9a', c2: '#ffb547',
+    desc: 'Clear every last ball out of the ball pit.' },
+];
+function renderLiveGames() {
+  $('#live-games-count').textContent = LIVE_GAMES.length;
+  $('#lg-grid').innerHTML = LIVE_GAMES.map((g) => `
+    <div class="lg-card" style="--c1:${g.c1};--c2:${g.c2}">
+      <div class="lg-art">
+        <span class="lg-emoji">${g.emoji}</span><span class="lg-extra">${g.extra}</span>
+        <span class="lg-soon">Coming soon</span>
+      </div>
+      <div class="lg-body">
+        <h3>${esc(g.name)}</h3>
+        <p class="muted">${esc(g.desc)}</p>
+        <div class="lg-actions">
+          <button class="btn btn-primary btn-sm" disabled>${icon('play')}Play</button>
+          <button class="btn btn-ghost btn-sm" disabled>${icon('settings')}Settings</button>
+        </div>
+      </div>
+    </div>`).join('');
+}
+renderLiveGames();
+$('#lib-tabs').addEventListener('click', (e) => {
+  const t = e.target.closest('[data-ltab]');
+  if (!t) return;
+  const pc = t.dataset.ltab === 'pc';
+  $$('#lib-tabs .lib-tab').forEach((b) => b.classList.toggle('active', b === t));
+  $('#live-games-tab').classList.toggle('hidden', pc);
+  $('#pc-games-tab').classList.toggle('hidden', !pc);
+  $('.page[data-page="library"] .pc-only').classList.toggle('hidden', !pc);
+  if (pc) refreshStorage();
 });
 
 /* ================= Window buttons ================= */

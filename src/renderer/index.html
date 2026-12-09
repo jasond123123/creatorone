@@ -89,7 +89,7 @@
       <button class="rail-btn active" data-nav="home"><i data-icon="home"></i><span>Home</span></button>
       <button class="rail-btn" data-nav="live"><i data-icon="radio"></i><span>LIVE</span></button>
       <button class="rail-btn" data-nav="overlays"><i data-icon="layers"></i><span>Overlays</span></button>
-      <button class="rail-btn" data-nav="library"><i data-icon="gamepad"></i><span>Library</span><em id="lib-count" class="rail-badge">0</em></button>
+      <button class="rail-btn" data-nav="library"><i data-icon="gamepad"></i><span>Library</span><em id="lib-count" class="rail-badge hidden">0</em></button>
       <button class="rail-btn" data-nav="tutorials"><i data-icon="book"></i><span>Tutorials</span></button>
       <div class="rail-spacer"></div>
       <button class="rail-btn" data-nav="settings"><i data-icon="settings"></i><span>Settings</span></button>
@@ -263,7 +263,7 @@
             <div class="eyebrow">Games</div>
             <h1>Library</h1>
           </div>
-          <div class="head-actions">
+          <div class="head-actions pc-only hidden">
             <div class="storage">
               <div class="storage-label"><i data-icon="drive"></i><span id="storage-text">Storage</span></div>
               <div class="storage-bar"><span id="storage-fill"></span></div>
@@ -272,30 +272,44 @@
           </div>
         </div>
 
-        <div class="lib-toolbar">
-          <div class="search"><i data-icon="search"></i><input id="lib-filter" placeholder="Search your games…" /></div>
-          <select id="lib-sort" class="select">
-            <option value="name">Name A–Z</option>
-            <option value="recent">Recently played</option>
-            <option value="added">Recently added</option>
-            <option value="plays">Most played</option>
-          </select>
-          <div class="seg" id="lib-view">
-            <button data-v="grid" title="Grid"><i data-icon="grid"></i></button>
-            <button data-v="list" title="List"><i data-icon="list"></i></button>
+        <div class="lib-tabs" id="lib-tabs">
+          <button class="lib-tab active" data-ltab="live"><i data-icon="radio"></i>LIVE games<em id="live-games-count">4</em></button>
+          <button class="lib-tab" data-ltab="pc"><i data-icon="gamepad"></i>PC games<em id="pc-games-count">0</em></button>
+        </div>
+
+        <!-- LIVE games -->
+        <div class="live-games" id="live-games-tab">
+          <p class="muted lg-intro">Interactive games your viewers play together with likes and gifts. Pick one for your LIVE.</p>
+          <div class="lg-grid" id="lg-grid"></div>
+        </div>
+
+        <!-- PC games -->
+        <div class="pc-games hidden" id="pc-games-tab">
+          <div class="lib-toolbar">
+            <div class="search"><i data-icon="search"></i><input id="lib-filter" placeholder="Search your games…" /></div>
+            <select id="lib-sort" class="select">
+              <option value="name">Name A–Z</option>
+              <option value="recent">Recently played</option>
+              <option value="added">Recently added</option>
+              <option value="plays">Most played</option>
+            </select>
+            <div class="seg" id="lib-view">
+              <button data-v="grid" title="Grid"><i data-icon="grid"></i></button>
+              <button data-v="list" title="List"><i data-icon="list"></i></button>
+            </div>
           </div>
+
+          <div id="lib-items" class="lib-grid"></div>
+
+          <div class="lib-empty hidden" id="lib-empty">
+            <div class="empty-icon"><i data-icon="gamepad"></i></div>
+            <h3>Your library is empty</h3>
+            <p class="muted">Add games from your PC, or paste a link (Roblox, Steam, websites).</p>
+            <button class="btn btn-primary" data-add-game><i data-icon="plus"></i>Add your first game</button>
+          </div>
+
+          <footer class="lib-foot" id="lib-foot"></footer>
         </div>
-
-        <div id="lib-items" class="lib-grid"></div>
-
-        <div class="lib-empty hidden" id="lib-empty">
-          <div class="empty-icon"><i data-icon="gamepad"></i></div>
-          <h3>Your library is empty</h3>
-          <p class="muted">Add games from your PC, or paste a link (Roblox, Steam, websites).</p>
-          <button class="btn btn-primary" data-add-game><i data-icon="plus"></i>Add your first game</button>
-        </div>
-
-        <footer class="lib-foot" id="lib-foot"></footer>
       </section>
 
       <!-- TUTORIALS -->

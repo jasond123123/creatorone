@@ -615,6 +615,31 @@ input::placeholder { color: var(--faint); }
 .lib-foot { margin: 0 -36px; padding: 12px 36px; border-top: 1px solid var(--line); display: flex; gap: 22px; font-size: 12.5px; color: var(--muted); background: rgba(10,12,22,.6); backdrop-filter: blur(10px); }
 .lib-foot b { color: var(--text); }
 
+/* ---------- Library tabs + LIVE games ---------- */
+.page[data-page="library"].active { display: flex; flex-direction: column; }
+.lib-tabs { display: flex; gap: 6px; padding: 5px; border-radius: 14px; background: rgba(8,10,20,.55); border: 1px solid var(--line-hi); width: fit-content; margin-bottom: 20px; }
+.lib-tab { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border: 0; border-radius: 10px; background: none; color: var(--muted); font-weight: 600; transition: .15s; }
+.lib-tab i { display: grid; } .lib-tab i svg { width: 17px; height: 17px; }
+.lib-tab em { font-style: normal; font-size: 11px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: grid; place-items: center; background: rgba(255,255,255,.08); }
+.lib-tab:hover:not(.active) { color: #fff; background: rgba(255,255,255,.06); }
+.lib-tab.active { color: #fff; background: linear-gradient(110deg, rgba(124,92,255,.45), rgba(0,224,198,.25)); box-shadow: 0 6px 18px -10px rgba(124,92,255,.9); }
+.lib-tab.active em { background: rgba(255,255,255,.2); }
+.pc-games { display: flex; flex-direction: column; flex: 1; }
+.lg-intro { margin: -6px 0 18px; }
+.lg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 18px; padding-bottom: 30px; }
+.lg-card { border-radius: 18px; overflow: hidden; background: var(--panel); border: 1px solid var(--line); transition: transform .2s, box-shadow .2s, border-color .2s; }
+.lg-card:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--c2) 55%, transparent); box-shadow: 0 18px 36px -18px color-mix(in srgb, var(--c1) 90%, transparent); }
+.lg-art { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: radial-gradient(circle at 70% 20%, rgba(255,255,255,.35), transparent 45%), linear-gradient(150deg, var(--c1), var(--c2)); }
+.lg-art::after { content: ''; position: absolute; inset: 0; background: radial-gradient(rgba(255,255,255,.18) 1.5px, transparent 1.5px); background-size: 18px 18px; opacity: .5; }
+.lg-emoji { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 84px; filter: drop-shadow(0 12px 18px rgba(0,0,0,.3)); transition: transform .3s; z-index: 1; }
+.lg-extra { position: absolute; right: 16%; bottom: 14%; font-size: 40px; transform: rotate(12deg); filter: drop-shadow(0 8px 12px rgba(0,0,0,.3)); z-index: 1; }
+.lg-card:hover .lg-emoji { transform: translate(-50%, -54%) scale(1.06) rotate(-4deg); }
+.lg-soon { position: absolute; top: 12px; left: 12px; z-index: 2; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: rgba(8,10,20,.65); color: #fff; backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,.2); }
+.lg-body { padding: 16px; display: grid; gap: 8px; }
+.lg-body p { font-size: 13px; min-height: 36px; }
+.lg-actions { display: flex; gap: 8px; margin-top: 4px; }
+.lg-actions .btn-primary { min-width: 0; }
+
 /* ---------- Tutorials ---------- */
 .tut-search { max-width: 300px; }
 .tut-cats { margin-bottom: 18px; flex-wrap: wrap; }
