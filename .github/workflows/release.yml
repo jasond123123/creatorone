@@ -19,6 +19,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Tag this version
+        shell: bash
+        run: |
+          V="v$(node -p "require('./package.json').version")"
+          echo "Version $V"
+          if git ls-remote --exit-code --tags origin "refs/tags/$V" >/dev/null; then
+            echo "Tag $V already exists"
+          else
+            git tag "$V" && git push origin "$V"
+          fi
       - name: Install
         run: npm ci || npm install
       - name: Build and publish
