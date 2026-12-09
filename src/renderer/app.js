@@ -200,8 +200,6 @@ function updateStatValues() {
 }
 
 function renderLive() {
-  if (!$('#home-stats').children.length) $('#home-stats').innerHTML = statTiles(['viewers', 'likes', 'coins', 'follows']);
-  if (!$('#live-stats').children.length) $('#live-stats').innerHTML = statTiles(STAT_DEFS.map((d) => d.k));
   updateStatValues();
   renderStatus();
   renderLeaders();
@@ -222,6 +220,7 @@ function renderStatus() {
     b.classList.toggle('stop', s === 'connected');
   });
   $$('[data-connect-form] input').forEach((i) => { i.disabled = s !== 'disconnected'; });
+  $('#lb-mini').classList.toggle('hidden', s !== 'connected');
   const av = $('#lb-avatar');
   av.classList.toggle('on', s === 'connected');
   if (s === 'connected') {
@@ -630,6 +629,81 @@ $('#btn-save-settings').addEventListener('click', async () => {
   });
   if (state.live.status === 'disconnected') $$('[data-connect-form] input').forEach((i) => { i.value = state.settings.tiktokUsername; });
   toast('Settings saved');
+});
+
+/* ================= Monthly goals ================= */
+const GOAL_DEFS = [
+  { k: 'hours', label: 'Hours LIVE', icon: 'clock', c: '#7c5cff', c2: '#3d8bff',
+    fmt: (v) => (v < 10 ? v.toFixed(1) : Math.floor(v)) + 'h', unit: 'h', left: (r) => `${r < 10 ? r.toFixed(1) : Math.ceil(r)}h to go` },
+  { k: 'validDays', label: 'Valid days', icon: 'target', c: '#00e0c6', c2: '#2fe39a',
+    fmt: (v) => String(v), unit: '', left: (r) => `${r} day${r === 1 ? '' : 's'} to go` },
+  { k: 'coins', label: 'Coins', icon: 'coin', c: '#ffb547', c2: '#ff7a45',
+    fmt: (v) => fmt(v), unit: '', left: (r) => `${fmt(r)} to go` },
+  { k: 'follows', label: 'New followers', icon: 'userplus', c: '#ff4f9a', c2: '#b45cff',
+    fmt: (v) => fmt(v), unit: '', left: (r) => `${fmt(r)} to go` },
+];
+let goals = null;
+const hm = (sec) => { const m = Math.floor(sec / 60); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
+
+function goalCard(d, g) {
+  const value = g[d.k] || 0;
+  const goal = g.goals[d.k] || 1;
+  const pct = Math.min(100, (value / goal) * 100);
+  const pacePct = Math.min(100, (g.dayOfMonth / g.daysInMonth) * 100);
+  const daysLeft = g.daysInMonth - g.dayOfMonth + 1;
+  const remaining = Math.max(0, goal - value);
+  let status, cls;
+  if (value >= goal) { status = 'Goal reached!'; cls = 'done'; }
+  else if (pct >= pacePct - 2) { status = 'On track'; cls = 'ok'; }
+  else { status = 'Behind'; cls = 'behind'; }
+  let foot = value >= goal ? 'Smashed it \u{1F389}' : d.left(d.k === 'hours' ? remaining : Math.ceil(remaining));
+  if (d.k === 'validDays' && g.todaySeconds < g.validDaySeconds && value < goal) {
+    foot = `Today: ${hm(g.todaySeconds)} / 1h`;
+  } else if (value < goal && daysLeft > 0 && d.k !== 'validDays') {
+    const per = remaining / daysLeft;
+    foot += ` \u00b7 ${d.k === 'hours' ? (per < 10 ? per.toFixed(1) : Math.ceil(per)) + 'h' : fmt(Math.ceil(per))}/day`;
+  }
+  return `<div class="goal ${cls}" style="--c:${d.c};--c2:${d.c2}">
+    <div class="goal-top"><i>${icon(d.icon)}</i><span>${d.label}</span><em class="goal-badge">${status}</em></div>
+    <div class="goal-val"><b>${d.fmt(value)}</b><span>/ ${d.fmt(goal)}</span></div>
+    <div class="goal-bar"><span style="width:${pct.toFixed(1)}%"></span><i class="pace" style="left:${pacePct.toFixed(1)}%" title="Where you should be today"></i></div>
+    <div class="goal-foot"><span>${foot}</span><span>${Math.floor(pct)}%</span></div>
+  </div>`;
+}
+
+function renderGoals(g) {
+  if (!g) return;
+  goals = g;
+  const html = GOAL_DEFS.map((d) => goalCard(d, g)).join('');
+  $('#home-goals').innerHTML = html;
+  $('#live-goals').innerHTML = html;
+  const daysLeft = g.daysInMonth - g.dayOfMonth;
+  const t = `${g.monthName} goals <small>${daysLeft} day${daysLeft === 1 ? '' : 's'} left</small>`;
+  $('#home-goals-title').innerHTML = t;
+  $('#live-goals-title').innerHTML = t;
+}
+c1.goals.onUpdate(renderGoals);
+c1.goals.get().then(renderGoals);
+setInterval(() => c1.goals.get().then(renderGoals), 60000);
+
+const goalsModal = $('#goals-modal');
+const goalsForm = $('#goals-form');
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-edit-goals]')) {
+    for (const k of ['hours', 'validDays', 'coins', 'follows']) goalsForm[k].value = goals?.goals[k] ?? '';
+    goalsModal.classList.remove('hidden');
+    setTimeout(() => goalsForm.hours.focus(), 50);
+  }
+  if (e.target.closest('[data-close-goals]')) goalsModal.classList.add('hidden');
+});
+goalsModal.addEventListener('mousedown', (e) => { if (e.target === goalsModal) goalsModal.classList.add('hidden'); });
+goalsForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const g = {};
+  for (const k of ['hours', 'validDays', 'coins', 'follows']) g[k] = Number(String(goalsForm[k].value).replace(/[^\d.]/g, ''));
+  renderGoals(await c1.goals.set(g));
+  goalsModal.classList.add('hidden');
+  toast('Goals saved');
 });
 
 /* ================= Window buttons ================= */

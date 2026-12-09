@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('c1', {
     onMaximized: listen('win:maximized'),
   },
   update: { get: invoke('update:get'), check: invoke('update:check'), install: invoke('update:install'), onStatus: listen('update:status') },
+  goals: { get: invoke('goals:get'), set: invoke('goals:set'), onUpdate: listen('goals:update') },
   gifts: { info: invoke('gifts:info'), refresh: invoke('gifts:refresh') },
   app: {
     info: invoke('app:info'),

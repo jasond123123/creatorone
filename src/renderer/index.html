@@ -137,7 +137,13 @@
             <div class="connect-msg" data-connect-msg></div>
           </div>
 
-          <div class="stat-row" id="home-stats"></div>
+          <div class="goals-wrap">
+            <div class="card-head goals-head">
+              <h3 id="home-goals-title">This month's goals</h3>
+              <button class="btn btn-ghost btn-sm" data-edit-goals><i data-icon="target"></i>Edit goals</button>
+            </div>
+            <div class="goal-row" id="home-goals"></div>
+          </div>
 
           <div class="card glass">
             <div class="card-head">
@@ -184,6 +190,11 @@
               <div class="lb-sub muted" id="lb-sub">Enter your @username and connect while you're LIVE</div>
             </div>
           </div>
+          <div class="lb-mini hidden" id="lb-mini">
+            <span title="Viewers now"><i data-icon="eye" data-size="15"></i><b data-stat="viewers">0</b></span>
+            <span title="Likes this stream"><i data-icon="heart" data-size="15"></i><b data-stat="likes">0</b></span>
+            <span title="Coins this stream"><i data-icon="coin" data-size="15"></i><b data-stat="coins">0</b></span>
+          </div>
           <form class="connect-form" data-connect-form>
             <div class="at-input"><span>@</span><input name="username" placeholder="yourusername" autocomplete="off" spellcheck="false" /></div>
             <button class="btn btn-primary" type="submit" data-connect-btn>Connect</button>
@@ -191,7 +202,13 @@
         </div>
         <div class="connect-msg" data-connect-msg></div>
 
-        <div class="stat-row six" id="live-stats"></div>
+        <div class="goals-wrap live-goals">
+          <div class="card-head goals-head">
+            <h3 id="live-goals-title">This month's goals</h3>
+            <button class="btn btn-ghost btn-sm" data-edit-goals><i data-icon="target"></i>Edit goals</button>
+          </div>
+          <div class="goal-row" id="live-goals"></div>
+        </div>
 
         <div class="live-cols">
           <div class="card glass feed-card">
@@ -343,6 +360,29 @@
         <div class="spacer"></div>
         <button type="button" class="btn btn-ghost" data-close>Cancel</button>
         <button type="submit" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="modal-back hidden" id="goals-modal">
+    <form class="modal glass goals-modal" id="goals-form">
+      <div class="modal-head">
+        <h3>Monthly goals</h3>
+        <button type="button" class="icon-btn" data-close-goals><i data-icon="x"></i></button>
+      </div>
+      <div class="modal-body one">
+        <p class="muted">Set your targets for the month. Progress resets on the 1st of every month.</p>
+        <div class="goal-fields">
+          <label class="field"><span>Hours LIVE</span><input name="hours" inputmode="numeric" /></label>
+          <label class="field"><span>Valid days <em class="muted">(1h+ LIVE)</em></span><input name="validDays" inputmode="numeric" /></label>
+          <label class="field"><span>Coins</span><input name="coins" inputmode="numeric" /></label>
+          <label class="field"><span>New followers</span><input name="follows" inputmode="numeric" /></label>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <div class="spacer"></div>
+        <button type="button" class="btn btn-ghost" data-close-goals>Cancel</button>
+        <button type="submit" class="btn btn-primary">Save goals</button>
       </div>
     </form>
   </div>

@@ -175,7 +175,7 @@ class TikTokSession extends EventEmitter {
     return gift;
   }
 
-  addGift(user, gift, count) {
+  addGift(user, gift, count, test = false) {
     gift = this.withImage(gift);
     this.recordTop(user, gift, count, true);
     const coins = gift.diamonds * count;
@@ -184,7 +184,7 @@ class TikTokSession extends EventEmitter {
     const g = this.gifters.get(user.id) || { user, coins: 0, gifts: 0 };
     g.user = user; g.coins += coins; g.gifts += count;
     this.gifters.set(user.id, g);
-    this.emit('event', { type: 'gift', user, gift, count, coins });
+    this.emit('event', { type: 'gift', user, gift, count, coins, test });
     this.emit('stats', this.snapshot());
     this.emit('leaderboard', this.leaderboard());
   }
@@ -202,17 +202,17 @@ class TikTokSession extends EventEmitter {
     if (kind === 'chat') {
       const lines = ['Hiii!! \u{1F44B}', 'love this stream', 'where are you from?', 'W stream', 'lets gooo \u{1F525}'];
       this.stats.comments++;
-      this.emit('event', { type: 'chat', user, text: lines[Math.floor(Math.random() * lines.length)] });
+      this.emit('event', { type: 'chat', user, text: lines[Math.floor(Math.random() * lines.length)], test: true });
     } else if (kind === 'follow') {
       this.stats.follows++;
-      this.emit('event', { type: 'follow', user });
+      this.emit('event', { type: 'follow', user, test: true });
     } else if (kind === 'like') {
       this.stats.likes += 15;
-      this.emit('event', { type: 'like', user, count: 15 });
+      this.emit('event', { type: 'like', user, count: 15, test: true });
     } else {
       const g = gifts[Math.floor(Math.random() * gifts.length)];
       const n = g.diamonds <= 5 ? 1 + Math.floor(Math.random() * 25) : 1 + Math.floor(Math.random() * 3);
-      this.addGift(user, { ...g, image: '' }, n);
+      this.addGift(user, { ...g, image: '' }, n, true);
       return;
     }
     this.emit('stats', this.snapshot());

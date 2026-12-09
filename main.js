@@ -10,6 +10,7 @@ const { TikTokSession } = require('./src/main/tiktok');
 const overlayServer = require('./src/main/overlayServer');
 const gifts = require('./src/main/gifts');
 const updater = require('./src/main/updater');
+const monthly = require('./src/main/monthly');
 
 // config.json is read from inside the app, then overridden by a config.json placed next to the .exe (if any).
 const CONFIG = (() => {
@@ -79,6 +80,7 @@ app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(
 
 app.whenReady().then(async () => {
   gifts.init();
+  monthly.attach(session, (m) => send('goals:update', m));
   overlay = await overlayServer.start({ port: OVERLAY_PORT, session, getGifts: () => gifts.get() });
   createWindow();
   updater.init((st) => send('update:status', st));
@@ -86,6 +88,7 @@ app.whenReady().then(async () => {
 
 app.on('window-all-closed', async () => {
   await session.disconnect();
+  monthly.save();
   app.quit();
 });
 
@@ -94,6 +97,10 @@ ipcMain.handle('win:minimize', () => win?.minimize());
 ipcMain.handle('win:toggleMaximize', () => { if (!win) return false; win.isMaximized() ? win.unmaximize() : win.maximize(); return win.isMaximized(); });
 ipcMain.handle('win:close', () => win?.close());
 ipcMain.handle('win:isMaximized', () => !!win?.isMaximized());
+
+/* ---------------- Monthly goals ---------------- */
+ipcMain.handle('goals:get', () => monthly.summary());
+ipcMain.handle('goals:set', (_e, g) => monthly.setGoals(g));
 
 /* ---------------- Updates ---------------- */
 ipcMain.handle('update:get', () => updater.get());
