@@ -67,7 +67,11 @@
   let pieces = [];
   let queue = [];
 
+  // Look up gift pictures by name too, in case a gift arrived without one.
+  let giftByName = new Map();
+  CO.loadGifts().then((gs) => { for (const g of gs) { const k = g.name.toLowerCase(); if (!giftByName.has(k) || g.coins === giftByName.get(k).coins) giftByName.set(k, g); } });
   function drop(item) {
+    if (!item.img && item.n) { const g = giftByName.get(item.n.toLowerCase()); if (g) item.img = g.image; }
     const r = radiusFor(item.c);
     const x = J.neckL + 22 + Math.random() * (J.neckR - J.neckL - 44);
     const b = Bodies.circle(x, -r - Math.random() * 40, r, { restitution: 0.18, friction: 0.35, frictionAir: 0.004, density: 0.0015 + Math.min(item.c, 1000) / 400000 });

@@ -1,7 +1,7 @@
 // TikTok gift catalogue, downloaded from streamtoearn.io/gifts and cached for 24 hours.
 const fs = require('fs');
 const path = require('path');
-const { app } = require('electron');
+const { app, net } = require('electron');
 
 const SOURCE = 'https://streamtoearn.io/gifts';
 const MAX_AGE = 24 * 60 * 60 * 1000;
@@ -66,7 +66,8 @@ async function refresh(force = false) {
   if (!force && catalog.gifts.length && Date.now() - catalog.fetchedAt < MAX_AGE) return catalog;
   loading = (async () => {
     try {
-      const res = await fetch(SOURCE, {
+      // net.fetch uses Chrome's own network stack, so the site sees a normal browser.
+      const res = await (net?.fetch || fetch)(SOURCE, {
         headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36', Accept: 'text/html' },
       });
       if (!res.ok) throw new Error('HTTP ' + res.status);
