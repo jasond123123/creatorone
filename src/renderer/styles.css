@@ -154,6 +154,7 @@ html.maximized .rz { display: none; }
 .topbar {
   grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 0 160px 0 18px;
   -webkit-app-region: drag; border-bottom: 1px solid var(--line); background: rgba(10,12,22,.7); backdrop-filter: blur(14px);
+  position: relative; z-index: 30; /* keeps the account menu above the page */
 }
 .brand { display: flex; align-items: center; gap: 10px; width: 200px; }
 .top-mid { flex: 1; }
@@ -182,7 +183,7 @@ html.maximized .rz { display: none; }
 .menu {
   position: absolute; top: calc(100% + 8px); right: 0; min-width: 180px; padding: 6px; border-radius: 14px;
   background: var(--panel-solid); border: 1px solid var(--line-hi); box-shadow: 0 20px 40px rgba(0,0,0,.5);
-  display: none; z-index: 20;
+  display: none; z-index: 20; -webkit-app-region: no-drag;
 }
 .user-chip.open .menu { display: grid; }
 .menu button { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 0; background: none; border-radius: 9px; text-align: left; font-weight: 500; }
@@ -529,7 +530,7 @@ input::placeholder { color: var(--faint); }
 .acct > div { flex: 1; }
 
 /* ---------- Modal ---------- */
-.modal-back { position: fixed; inset: 0; z-index: 30; background: rgba(4,5,12,.6); backdrop-filter: blur(4px); display: grid; place-items: center; animation: fade .15s; }
+.modal-back { position: fixed; inset: 0; z-index: 50; background: rgba(4,5,12,.6); backdrop-filter: blur(4px); display: grid; place-items: center; animation: fade .15s; }
 @keyframes fade { from { opacity: 0; } }
 .modal { width: 640px; max-width: calc(100% - 40px); background: rgba(20,24,46,.95); animation: rise .2s; }
 .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 20px 22px 0; }
