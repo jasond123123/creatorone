@@ -14,6 +14,8 @@ contextBridge.exposeInMainWorld('c1', {
     close: invoke('win:close'),
     isMaximized: invoke('win:isMaximized'),
     onMaximized: listen('win:maximized'),
+    getBounds: invoke('win:getBounds'),
+    setBounds: (b) => ipcRenderer.send('win:setBounds', b),
   },
   update: { get: invoke('update:get'), check: invoke('update:check'), install: invoke('update:install'), onStatus: listen('update:status') },
   goals: { get: invoke('goals:get'), set: invoke('goals:set'), onUpdate: listen('goals:update') },

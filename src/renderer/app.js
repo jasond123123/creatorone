@@ -715,12 +715,40 @@ $('#winctl').addEventListener('click', (e) => {
   if (b.dataset.win === 'close') c1.win.close();
 });
 function setMaxIcon(max) {
+  document.documentElement.classList.toggle('maximized', !!max);
   $('#max-ico').innerHTML = max
     ? '<rect x="1.75" y="3.75" width="6.5" height="6.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M4 3.75V2.9c0-.6.5-1.15 1.15-1.15h4c.6 0 1.1.5 1.1 1.15v4c0 .6-.5 1.1-1.1 1.1H8.25" fill="none" stroke="currentColor" stroke-width="1.2"/>'
     : '<rect x="1.75" y="1.75" width="8.5" height="8.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/>';
   $('[data-win=max]').title = max ? 'Restore' : 'Maximise';
 }
 c1.win.onMaximized(setMaxIcon);
+
+// Drag the window edges to resize.
+$$('#rz [data-e]').forEach((h) => {
+  h.addEventListener('pointerdown', async (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    h.setPointerCapture(e.pointerId);
+    const edge = h.dataset.e;
+    const sx = e.screenX, sy = e.screenY;
+    const b0 = await c1.win.getBounds();
+    let raf = 0, last = null;
+    const move = (ev) => {
+      const dx = ev.screenX - sx, dy = ev.screenY - sy;
+      const b = { ...b0 };
+      if (edge.includes('e')) b.width = b0.width + dx;
+      if (edge.includes('s')) b.height = b0.height + dy;
+      if (edge.includes('w')) { b.width = b0.width - dx; b.x = b0.x + Math.min(dx, b0.width - 1080); }
+      if (edge.includes('n')) { b.height = b0.height - dy; b.y = b0.y + Math.min(dy, b0.height - 680); }
+      last = b;
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; c1.win.setBounds(last); });
+    };
+    const up = () => { h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); };
+    h.addEventListener('pointermove', move);
+    h.addEventListener('pointerup', up);
+    h.addEventListener('pointercancel', up);
+  });
+});
 c1.win.isMaximized().then(setMaxIcon);
 $('.topbar').addEventListener('dblclick', (e) => { if (!e.target.closest('button, .user-chip, input')) c1.win.toggleMaximize(); });
 

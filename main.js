@@ -48,7 +48,10 @@ function createWindow() {
     height: 860,
     minWidth: 1080,
     minHeight: 680,
-    backgroundColor: '#0a0c16',
+    // Transparent window so the app can draw its own rounded corners (Windows 10 doesn't round them).
+    transparent: true,
+    backgroundColor: '#00000000',
+    roundedCorners: true,
     title: 'CreatorOne',
     icon: path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     frame: false,
@@ -61,9 +64,11 @@ function createWindow() {
     },
   });
   win.once('ready-to-show', () => win.show());
-  const sendMax = () => send('win:maximized', win.isMaximized());
+  const sendMax = () => send('win:maximized', win.isMaximized() || win.isFullScreen());
   win.on('maximize', sendMax);
   win.on('unmaximize', sendMax);
+  win.on('enter-full-screen', sendMax);
+  win.on('leave-full-screen', sendMax);
   win.loadFile(path.join(__dirname, 'src', 'renderer', 'index.html'));
 
   // Links open in the user's browser, never inside the app.
@@ -97,6 +102,15 @@ ipcMain.handle('win:minimize', () => win?.minimize());
 ipcMain.handle('win:toggleMaximize', () => { if (!win) return false; win.isMaximized() ? win.unmaximize() : win.maximize(); return win.isMaximized(); });
 ipcMain.handle('win:close', () => win?.close());
 ipcMain.handle('win:isMaximized', () => !!win?.isMaximized());
+ipcMain.handle('win:getBounds', () => win?.getBounds());
+ipcMain.on('win:setBounds', (_e, b) => {
+  if (!win || win.isMaximized() || !b) return;
+  const [minW, minH] = win.getMinimumSize();
+  win.setBounds({
+    x: Math.round(b.x), y: Math.round(b.y),
+    width: Math.max(minW, Math.round(b.width)), height: Math.max(minH, Math.round(b.height)),
+  });
+});
 
 /* ---------------- Monthly goals ---------------- */
 ipcMain.handle('goals:get', () => monthly.summary());
