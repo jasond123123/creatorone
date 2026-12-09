@@ -1,5 +1,5 @@
 # Publishes the stream overlays as a website:
-# https://creatoronelive.com/overlay/<name>
+# https://overlays.creatoronelive.com/overlay/<name>
 name: Publish overlays website
 
 on:
