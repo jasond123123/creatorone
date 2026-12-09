@@ -241,7 +241,7 @@ function renderStatus() {
   } else {
     av.innerHTML = TT_LOGO;
     $('#lb-title').textContent = s === 'connecting' ? 'Connecting to @' + state.live.username + '…' : 'Not connected';
-    $('#lb-sub').textContent = 'Enter your @username and connect while you’re LIVE';
+    $('#lb-sub').textContent = s === 'connecting' ? (state.live.detail || 'Looking for your LIVE…') : 'Enter your @username and connect while you’re LIVE';
   }
 }
 
@@ -276,7 +276,7 @@ $$('[data-connect-form]').forEach((form) => {
 });
 
 c1.tiktok.onStatus((s) => {
-  state.live = { ...state.live, ...s };
+  state.live = { ...state.live, detail: '', ...s };
   renderStatus();
   if (s.status === 'disconnected' && s.reason) setConnectMsg(s.reason, 'err');
 });

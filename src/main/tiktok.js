@@ -17,6 +17,15 @@ function userOf(u = {}) {
   };
 }
 
+function describe(err) {
+  const t = `${err?.name || ''} ${err?.message || err || ''}`.trim();
+  if (/DEVICE_BLOCKED|DeviceBlocked/i.test(t)) return 'TikTok blocked this device for a moment';
+  if (/403|forbidden/i.test(t)) return 'TikTok refused the connection (403)';
+  if (/ttwid/i.test(t)) return 'couldn’t get a TikTok session cookie';
+  if (/ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|network|fetch failed/i.test(t)) return 'network problem reaching TikTok';
+  return t.slice(0, 140);
+}
+
 function isOffline(e) {
   const t = (e?.constructor?.name || '') + ' ' + (e?.message || '');
   return /HostNotOnline|UserOffline|not (currently )?live|offline|isn'?t live/i.test(t);
@@ -112,6 +121,7 @@ class TikTokSession extends EventEmitter {
     else if (/room ?id/i.test(msg)) msg = `Couldn't find a LIVE for @${username}. Check the username and make sure you're LIVE right now.`;
     else if (/business plan|requires a .*plan|pricing/i.test(msg)) msg = 'The backup connection needs a paid Euler Stream plan. Remove the Euler key in Settings and try again.';
     else if (/rate.?limit/i.test(msg)) msg = 'Too many connection attempts. Wait a minute and try again.';
+    else if (e?.timedOut) msg = `Found your LIVE but TikTok didn't send the live data: ${msg}. Try again in a minute.`;
     else msg = `Couldn't connect to TikTok: ${msg}`;
     this.setStatus('disconnected', { reason: msg });
     throw new Error(msg);
@@ -152,7 +162,21 @@ class TikTokSession extends EventEmitter {
     client.on(E.liveEnded, () => { if (mine()) this.setStatus('disconnected', { reason: 'The LIVE has ended.' }); });
     client.on(E.disconnected, () => { if (mine() && this.status !== 'disconnected') { this.conn = null; this.setStatus('disconnected', { reason: 'Disconnected from TikTok.' }); } });
 
-    const roomId = await client.connect();
+    // Show progress and give up after a while instead of retrying silently for minutes.
+    let lastErr = null;
+    client.on('error', (err) => { lastErr = err; console.warn('[tiktok direct]', err?.name || '', err?.message || err); });
+    client.on(E.reconnecting, (info) => {
+      if (!mine()) return;
+      const why = lastErr ? describe(lastErr) : '';
+      this.emit('status', { status: 'connecting', username, detail: `Trying again (${info?.attempt || 1}/${info?.maxRetries || 8})${why ? ' · ' + why : ''}` });
+    });
+    this.emit('status', { status: 'connecting', username, detail: 'Found your LIVE, opening the live data link…' });
+    let timer;
+    const timeout = new Promise((_, rej) => { timer = setTimeout(() => rej(Object.assign(new Error(lastErr ? describe(lastErr) : 'TikTok did not open the live data link in time'), { timedOut: true })), 30000); });
+    let roomId;
+    try { roomId = await Promise.race([client.connect(), timeout]); }
+    catch (e) { try { client.disconnect(); } catch {} throw e; }
+    finally { clearTimeout(timer); }
     // Title and profile picture (optional extra)
     let title = '', avatar = '';
     try {
