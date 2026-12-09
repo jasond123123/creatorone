@@ -958,7 +958,6 @@ form.addEventListener('submit', async (e) => {
 function fillSettings() {
   $('#set-username').value = state.settings.tiktokUsername || '';
   $('#set-autoconnect').checked = !!state.settings.autoConnect;
-  $('#set-apikey').value = state.settings.eulerApiKey || '';
   $('#ov-reset-new').checked = state.settings.resetTopsOnNewStream !== false;
 }
 $('#set-hide-id').addEventListener('change', async (e) => {
@@ -970,7 +969,6 @@ $('#btn-save-settings').addEventListener('click', async () => {
   state.settings = await c1.settings.set({
     tiktokUsername: $('#set-username').value.trim().replace(/^@/, ''),
     autoConnect: $('#set-autoconnect').checked,
-    eulerApiKey: $('#set-apikey').value.trim(),
   });
   if (state.live.status === 'disconnected') $$('[data-connect-form] input').forEach((i) => { i.value = state.settings.tiktokUsername; });
   toast('Settings saved');
