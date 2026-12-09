@@ -106,7 +106,7 @@ button { cursor: pointer; }
 .wordmark.sm { font-size: 17px; }
 
 /* ---------- Window buttons (no background) ---------- */
-.winctl { position: fixed; top: 0; right: 0; z-index: 100; height: 56px; display: flex; align-items: center; gap: 4px; padding-right: 10px; -webkit-app-region: no-drag; }
+.winctl { position: fixed; top: 0; right: 0; z-index: 100; height: 55px; display: flex; align-items: center; gap: 4px; padding-right: 10px; -webkit-app-region: no-drag; }
 .winctl button { -webkit-app-region: no-drag;
   width: 40px; height: 34px; border: 0; background: transparent; color: #9aa2c8; border-radius: 10px;
   display: grid; place-items: center; transition: color .15s, background-color .15s, transform .15s;
@@ -164,7 +164,11 @@ html.maximized .rz { display: none; }
   -webkit-app-region: drag; border-bottom: 1px solid var(--line); background: rgba(10,12,22,.7); backdrop-filter: blur(14px);
   position: relative; z-index: 30; /* keeps the account menu above the page */
 }
-.brand { display: flex; align-items: center; gap: 10px; width: 200px; }
+.brand { display: flex; align-items: center; gap: 10px; height: 100%; }
+.brand .wordmark { line-height: 1; display: flex; align-items: center; white-space: nowrap; }
+.wm-sub { font-style: normal; font-family: Inter, sans-serif; font-weight: 600; font-size: 14px; color: var(--muted); letter-spacing: 0; margin-left: 10px; padding-left: 10px; border-left: 1px solid var(--line-hi); }
+.topbar > *, .top-right > * { align-self: center; }
+.live-pill, .user-chip, .user-meta { line-height: 1; }
 .top-mid { flex: 1; }
 .crumb { color: var(--muted); font-weight: 600; font-size: 13px; }
 .top-right { display: flex; align-items: center; gap: 12px; -webkit-app-region: no-drag; }

@@ -151,7 +151,6 @@ const titles = { home: 'Home', live: 'LIVE Dashboard', overlays: 'Overlays', lib
 function go(page) {
   $$('.page').forEach((p) => p.classList.toggle('active', p.dataset.page === page));
   $$('.rail-btn').forEach((b) => b.classList.toggle('active', b.dataset.nav === page));
-  $('#crumb').textContent = titles[page] || '';
   $('#user-chip').classList.remove('open');
   if (page === 'library') refreshStorage();
 }
