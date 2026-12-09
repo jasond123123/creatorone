@@ -974,7 +974,7 @@ $('#past-list').addEventListener('click', async (e) => {
 });
 
 /* ================= Tutorials ================= */
-const TUT_COLORS = { 'Getting started': '#00e0c6', Overlays: '#7c5cff', Streaming: '#ff4f9a', App: '#ffb547' };
+const TUT_COLORS = { 'Getting started': '#00e0c6', Overlays: '#7c5cff', Streaming: '#ff4f9a', Games: '#3d8bff', App: '#ffb547' };
 let tutCat = 'All';
 const tutDone = new Set((() => { try { return JSON.parse(localStorage.getItem('tutDone') || '[]'); } catch { return []; } })());
 function saveTutDone() { try { localStorage.setItem('tutDone', JSON.stringify([...tutDone])); } catch {} }
@@ -1036,8 +1036,8 @@ $('#tut-detail').addEventListener('click', (e) => {
 
 /* ================= LIVE games (placeholders for now) ================= */
 const LIVE_GAMES = [
-  { id: 'drink-ocean', name: 'Drink the Ocean', emoji: '\u{1F30A}', extra: '\u{1F964}', c1: '#0b6bd3', c2: '#00d4ff',
-    desc: 'Viewers help slurp the whole ocean dry, one sip at a time.' },
+  { id: 'drink-ocean', name: 'Drink the Ocean', emoji: '\u{1F30A}', extra: '\u{1F964}', c1: '#0b6bd3', c2: '#00d4ff', ready: true,
+    desc: 'Hold DRINK to slurp the ocean dry. Gifts add water, helper gifts drink for you. Upgrade your straw in the shop.' },
   { id: 'clear-snow', name: 'Clear the Snow', emoji: '\u2744\uFE0F', extra: '\u26C4', c1: '#5b7cff', c2: '#c9e6ff',
     desc: 'Shovel away the snow until the screen is clear.' },
   { id: 'cut-grass', name: 'Cut the Grass', emoji: '\u{1F33F}', extra: '\u{1F69C}', c1: '#1f9d4c', c2: '#9be15d',
@@ -1045,24 +1045,82 @@ const LIVE_GAMES = [
   { id: 'ball-pit', name: 'Clean the Ball Pit', emoji: '\u{1F534}', extra: '\u{1F7E1}', c1: '#ff4f9a', c2: '#ffb547',
     desc: 'Clear every last ball out of the ball pit.' },
 ];
+function gameCfg(id) {
+  const all = state.settings.gamePrefs || {};
+  return { helpers: 'Rose, TikTok, Heart Me', lpc: 400, hpc: 1500, ...(all[id] || {}) };
+}
+function saveGameCfg(id, cfg) {
+  state.settings.gamePrefs = { ...(state.settings.gamePrefs || {}), [id]: cfg };
+  c1.settings.set({ gamePrefs: state.settings.gamePrefs });
+}
+function gameQuery(id, extra = {}) {
+  const g = gameCfg(id);
+  return { helpers: g.helpers.split(',').map((x) => x.trim()).filter(Boolean).join(','), lpc: g.lpc, hpc: g.hpc, ...extra };
+}
 function renderLiveGames() {
   $('#live-games-count').textContent = LIVE_GAMES.length;
-  $('#lg-grid').innerHTML = LIVE_GAMES.map((g) => `
-    <div class="lg-card" style="--c1:${g.c1};--c2:${g.c2}">
+  $('#lg-grid').innerHTML = LIVE_GAMES.map((g) => {
+    const cfg = gameCfg(g.id);
+    return `
+    <div class="lg-card ${g.ready ? 'ready' : ''}" data-game="${g.id}" style="--c1:${g.c1};--c2:${g.c2}">
       <div class="lg-art">
         <span class="lg-emoji">${g.emoji}</span><span class="lg-extra">${g.extra}</span>
-        <span class="lg-soon">Coming soon</span>
+        <span class="lg-soon ${g.ready ? 'new' : ''}">${g.ready ? 'Ready to play' : 'Coming soon'}</span>
       </div>
       <div class="lg-body">
         <h3>${esc(g.name)}</h3>
         <p class="muted">${esc(g.desc)}</p>
         <div class="lg-actions">
-          <button class="btn btn-primary btn-sm" disabled>${icon('play')}Play</button>
-          <button class="btn btn-ghost btn-sm" disabled>${icon('settings')}Settings</button>
+          <button class="btn btn-primary btn-sm" data-gplay ${g.ready ? '' : 'disabled'}>${icon('play')}Play</button>
+          <button class="btn btn-ghost btn-sm" data-gset ${g.ready ? '' : 'disabled'}>${icon('settings')}Settings</button>
         </div>
+        ${g.ready ? `<div class="lg-settings hidden">
+          <label class="field"><span>Helper gifts <em class="muted">(these drink for you)</em></span><input data-gc="helpers" value="${esc(cfg.helpers)}" placeholder="Rose, TikTok"></label>
+          <div class="lg-row">
+            <label class="field"><span>Water per coin</span><input data-gc="lpc" value="${esc(cfg.lpc)}" inputmode="numeric"></label>
+            <label class="field"><span>Helper drinks per coin</span><input data-gc="hpc" value="${esc(cfg.hpc)}" inputmode="numeric"></label>
+          </div>
+          <div class="lg-row btns">
+            <button class="btn btn-ghost btn-sm" data-gtest="troll">${icon('gift')}Test gift</button>
+            <button class="btn btn-ghost btn-sm" data-gtest="help">${icon('heart')}Test helper</button>
+            <button class="btn btn-ghost btn-sm danger-text" data-greset>${icon('refresh')}Restart game</button>
+          </div>
+          <p class="muted tiny">In TikTok LIVE Studio: Add Source \u2192 Window Capture \u2192 pick \u201cCreatorOne - ${esc(g.name)}\u201d.</p>
+        </div>` : ''}
       </div>
-    </div>`).join('');
+    </div>`;
+  }).join('');
 }
+$('#lg-grid').addEventListener('click', async (e) => {
+  const card = e.target.closest('[data-game]');
+  if (!card) return;
+  const g = LIVE_GAMES.find((x) => x.id === card.dataset.game);
+  if (e.target.closest('[data-gplay]')) { await c1.game.open({ id: g.id, title: g.name, query: gameQuery(g.id) }); toast(`${g.name} opened in its own window`); }
+  if (e.target.closest('[data-gset]')) card.querySelector('.lg-settings')?.classList.toggle('hidden');
+  const tb = e.target.closest('[data-gtest]');
+  if (tb) {
+    const helpers = gameCfg(g.id).helpers.split(',').map((x) => x.trim()).filter(Boolean);
+    if (tb.dataset.gtest === 'help') c1.tiktok.simulate('gift', helpers[0] || 'Rose');
+    else c1.tiktok.simulate('gift', ['Doughnut', 'Perfume', 'Hand Hearts', 'Galaxy'][Math.floor(Math.random() * 4)]);
+  }
+  const rb = e.target.closest('[data-greset]');
+  if (rb) {
+    if (rb.dataset.confirm !== '1') { rb.dataset.confirm = '1'; rb.lastChild.textContent = 'Click again to restart'; setTimeout(() => { rb.dataset.confirm = ''; rb.lastChild.textContent = 'Restart game'; }, 3000); return; }
+    rb.dataset.confirm = ''; rb.lastChild.textContent = 'Restart game';
+    await c1.game.open({ id: g.id, title: g.name, query: gameQuery(g.id, { reset: Date.now() }) });
+    toast(`${g.name} restarted from Ocean 1`);
+  }
+});
+$('#lg-grid').addEventListener('change', (e) => {
+  const inp = e.target.closest('[data-gc]');
+  if (!inp) return;
+  const id = e.target.closest('[data-game]').dataset.game;
+  const cfg = gameCfg(id);
+  const k = inp.dataset.gc;
+  cfg[k] = k === 'helpers' ? inp.value : Math.max(1, Number(String(inp.value).replace(/\D/g, '')) || 1);
+  saveGameCfg(id, cfg);
+  toast('Game settings saved. Press Play to apply.');
+});
 renderLiveGames();
 $('#lib-tabs').addEventListener('click', (e) => {
   const t = e.target.closest('[data-ltab]');

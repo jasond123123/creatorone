@@ -80,6 +80,19 @@ window.TUTORIALS = [
     ],
   },
   {
+    id: 'drink-ocean', cat: 'Games', icon: 'gamepad', mins: 3, go: 'library',
+    title: 'Play Drink the Ocean on your LIVE',
+    desc: 'Slurp the ocean dry while your viewers try to stop you.',
+    steps: [
+      { t: 'Open the game', d: 'Go to Library → LIVE games and press Play on Drink the Ocean. It opens in its own tall window.' },
+      { t: 'Add it to TikTok LIVE Studio', d: 'Add Source → Window Capture → pick "CreatorOne - Drink the Ocean". Resize it to fill your screen.' },
+      { t: 'Drink!', d: 'Hold the pink DRINK button (or hold Space) to gulp water up the straw. Every litre earns money.' },
+      { t: 'Viewers fight back', d: 'Gifts ADD water to the ocean. Helper gifts (Rose by default) drink water for you. Change the helper gifts in the game’s Settings.' },
+      { t: 'Upgrade your straw', d: 'Press SHOP and buy a Bigger Straw with your money so every gulp drinks more.' },
+      { t: 'Drink it all', d: 'When the water hits 0 the ocean is drunk and a bigger one starts. Use Restart game in Settings to go back to Ocean 1.' },
+    ],
+  },
+  {
     id: 'library', cat: 'App', icon: 'gamepad', mins: 1, go: 'library',
     title: 'Add games to your Library',
     desc: 'Launch the games you stream in one click.',

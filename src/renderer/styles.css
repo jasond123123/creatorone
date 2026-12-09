@@ -639,6 +639,12 @@ input::placeholder { color: var(--faint); }
 .lg-body p { font-size: 13px; min-height: 36px; }
 .lg-actions { display: flex; gap: 8px; margin-top: 4px; }
 .lg-actions .btn-primary { min-width: 0; }
+.lg-soon.new { background: linear-gradient(110deg, #2fe39a, #00b8a0); border-color: rgba(255,255,255,.5); }
+.lg-settings { display: grid; gap: 10px; margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+.lg-settings input { height: 36px; border-radius: 10px; font-size: 13px; }
+.lg-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lg-row.btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.lg-settings .field > span { font-size: 12px; }
 
 /* ---------- Tutorials ---------- */
 .tut-search { max-width: 300px; }

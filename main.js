@@ -31,7 +31,7 @@ let overlay = { ok: false };
 const session = new TikTokSession();
 session.giftLookup = (name, coins) => gifts.find(name, coins);
 
-const defaultSettings = { tiktokUsername: '', eulerApiKey: '', autoConnect: false, resetTopsOnNewStream: true, overlayPrefs: {}, libraryView: 'grid', librarySort: 'name' };
+const defaultSettings = { tiktokUsername: '', eulerApiKey: '', autoConnect: false, resetTopsOnNewStream: true, overlayPrefs: {}, gamePrefs: {}, libraryView: 'grid', librarySort: 'name' };
 const getSettings = () => ({ ...defaultSettings, ...store.readJson('settings.json', {}) });
 
 function send(channel, payload) {
@@ -120,6 +120,27 @@ ipcMain.on('win:setBounds', (_e, b) => {
 /* ---------------- Monthly goals ---------------- */
 ipcMain.handle('goals:get', () => monthly.summary());
 ipcMain.handle('goals:set', (_e, g) => monthly.setGoals(g));
+
+/* ---------------- LIVE games (own window, add it in TikTok LIVE Studio with Window Capture) ---------------- */
+const gameWindows = new Map();
+ipcMain.handle('game:open', (_e, { id, title, query }) => {
+  if (!/^[a-z0-9-]+$/.test(id || '')) return false;
+  const url = `http://127.0.0.1:${OVERLAY_PORT}/overlay/games/${id}?${new URLSearchParams(query || {}).toString()}`;
+  let gw = gameWindows.get(id);
+  if (gw && !gw.isDestroyed()) { gw.loadURL(url); gw.show(); gw.focus(); return true; }
+  gw = new BrowserWindow({
+    width: 540, height: 960, minWidth: 300, minHeight: 500, useContentSize: true,
+    title: `CreatorOne - ${title || id}`, backgroundColor: '#062a5c', autoHideMenuBar: true,
+    icon: path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
+  });
+  gw.setAspectRatio(9 / 16);
+  gw.on('page-title-updated', (e) => e.preventDefault()); // keep a stable title for Window Capture
+  gw.on('closed', () => gameWindows.delete(id));
+  gw.loadURL(url);
+  gameWindows.set(id, gw);
+  return true;
+});
 
 /* ---------------- Coin Jar ---------------- */
 ipcMain.handle('jar:get', () => { const j = jar.snapshot(); return { total: j.total, top: j.top, count: j.items.length }; });
@@ -215,7 +236,7 @@ ipcMain.handle('tiktok:connect', async (_e, username) => {
 ipcMain.handle('tiktok:disconnect', () => session.disconnect());
 ipcMain.handle('tiktok:snapshot', () => ({ stats: session.snapshot(), leaderboard: session.leaderboard(), tops: session.tops }));
 ipcMain.handle('tiktok:resetTops', () => { session.tops = { gift: null, streak: null }; session.emit('tops', session.tops); });
-ipcMain.handle('tiktok:simulate', (_e, kind) => session.simulate(kind));
+ipcMain.handle('tiktok:simulate', (_e, kind, giftName) => session.simulate(kind, giftName));
 ipcMain.handle('tiktok:reset', () => session.reset());
 
 /* ---------------- Games Library ---------------- */

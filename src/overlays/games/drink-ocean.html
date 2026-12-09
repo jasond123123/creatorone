@@ -1,0 +1,376 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Drink the Ocean</title>
+<link rel="stylesheet" href="../overlay.css">
+<style>
+  @font-face { font-family: 'Luckiest Guy'; src: url(../fonts/luckiest-guy-latin-400-normal.woff2) format('woff2'); }
+  html, body { width: 100%; height: 100%; background: #062a5c; overflow: hidden; user-select: none; }
+  #stage { position: absolute; left: 50%; top: 50%; width: 720px; height: 1280px; transform-origin: 50% 50%; overflow: hidden; }
+  canvas { position: absolute; inset: 0; }
+  .lg { font-family: 'Luckiest Guy', Sora, sans-serif; letter-spacing: .02em; }
+  /* glossy bubble look */
+  .gloss {
+    position: relative; border-radius: 999px; color: #fff;
+    background: linear-gradient(180deg, var(--g1, #5fd0ff), var(--g2, #1677e6));
+    border: 4px solid rgba(255,255,255,.9);
+    box-shadow: 0 6px 0 var(--g3, #0b4fa8), 0 14px 26px rgba(0,30,80,.45), inset 0 -6px 12px rgba(0,0,0,.15);
+  }
+  .gloss::before { content: ''; position: absolute; left: 10%; right: 10%; top: 5px; height: 38%; border-radius: 999px; background: linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,.08)); pointer-events: none; }
+  .outline { text-shadow: 0 3px 0 rgba(4,40,100,.9), 2px 0 0 rgba(4,40,100,.9), -2px 0 0 rgba(4,40,100,.9), 0 -2px 0 rgba(4,40,100,.9), 0 6px 14px rgba(0,0,0,.35); }
+
+  /* top panel */
+  #top { position: absolute; top: 26px; left: 50%; transform: translateX(-50%); width: 560px; padding: 16px 26px 20px; border-radius: 40px; text-align: center; --g1: #6fdcff; --g2: #1a86f0; --g3: #0a53b0; }
+  #top .label { font-size: 30px; }
+  #top .value { font-size: 64px; line-height: 1; margin: 4px 0 10px; }
+  #top .value small { font-size: 34px; margin-left: 6px; }
+  .bar { position: relative; height: 30px; border-radius: 999px; background: rgba(0,40,110,.45); border: 3px solid rgba(255,255,255,.85); overflow: hidden; }
+  .bar .fill { position: absolute; inset: 0 auto 0 0; width: 100%; border-radius: 999px; background: linear-gradient(180deg, #8ef3ff, #13b8f0 55%, #0b8fd8); transition: width .25s; }
+  .bar .fill::after { content: ''; position: absolute; left: 8px; right: 8px; top: 3px; height: 35%; border-radius: 999px; background: rgba(255,255,255,.65); }
+  .bar .pct { position: absolute; inset: 0; display: grid; place-items: center; font-size: 20px; }
+  #ocean { margin-top: 10px; font-size: 22px; opacity: .95; }
+
+  /* side bubbles */
+  .chip { position: absolute; top: 260px; display: flex; align-items: center; gap: 10px; padding: 8px 20px 8px 10px; font-size: 32px; }
+  .chip .b { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.3); font-size: 28px; }
+  #money { left: 22px; --g1: #8ff07a; --g2: #25b84a; --g3: #137a2d; }
+  #lvl { right: 22px; --g1: #ffb6dc; --g2: #ff4f9a; --g3: #b0216a; }
+
+  /* popups */
+  #pops { position: absolute; left: 22px; right: 22px; top: 350px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; pointer-events: none; }
+  .pop { display: flex; align-items: center; gap: 10px; padding: 6px 18px 6px 6px; font-size: 24px; animation: popin .35s cubic-bezier(.2,1.6,.4,1); transition: opacity .5s, transform .5s; }
+  .pop.troll { --g1: #ff9a8a; --g2: #ff4d5e; --g3: #a8192a; }
+  .pop.help { --g1: #8ff07a; --g2: #25b84a; --g3: #137a2d; }
+  .pop img.av, .pop .av { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; background: rgba(255,255,255,.35); font-size: 18px; flex: none; }
+  .pop img.gift { width: 46px; height: 46px; object-fit: contain; }
+  .pop.out { opacity: 0; transform: translateX(-30px); }
+  @keyframes popin { from { transform: scale(.5); opacity: 0; } }
+
+  /* drink button */
+  #drink { position: absolute; left: 30px; bottom: 56px; width: 200px; height: 200px; border-radius: 50%; cursor: pointer; display: grid; place-items: center; text-align: center;
+    --g1: #ff8fb6; --g2: #ff2e63; --g3: #a3123d; transition: transform .1s; }
+  #drink::before { top: 12px; left: 18%; right: 18%; height: 34%; }
+  #drink .t { font-size: 44px; line-height: 1; }
+  #drink .s { font-size: 22px; opacity: .95; margin-top: 4px; }
+  #drink.on { transform: scale(.94); box-shadow: 0 2px 0 var(--g3), 0 8px 18px rgba(0,30,80,.45), inset 0 -6px 12px rgba(0,0,0,.2); }
+  #drink.on::after { content: ''; position: absolute; inset: -14px; border-radius: 50%; border: 5px solid rgba(255,255,255,.7); animation: ring .6s ease-out infinite; }
+  @keyframes ring { from { transform: scale(.9); opacity: 1; } to { transform: scale(1.15); opacity: 0; } }
+
+  /* shop */
+  #shopBtn { position: absolute; right: 30px; bottom: 110px; padding: 16px 26px; font-size: 34px; cursor: pointer; --g1: #ffe27a; --g2: #ffaa1a; --g3: #b86e00; }
+  #shopBtn .dot { position: absolute; top: -8px; right: -8px; width: 30px; height: 30px; border-radius: 50%; background: #ff2e63; border: 3px solid #fff; display: none; font-size: 18px; place-items: center; }
+  #shopBtn.can .dot { display: grid; }
+  #shop { position: absolute; left: 30px; right: 30px; bottom: 30px; padding: 26px; border-radius: 44px; --g1: #7fe0ff; --g2: #2c8cf0; --g3: #0a53b0; transform: translateY(120%); transition: transform .35s cubic-bezier(.2,1.2,.4,1); z-index: 5; }
+  #shop.open { transform: none; }
+  #shop h2 { margin: 0 0 16px; text-align: center; font-size: 46px; font-weight: 400; }
+  #shop .close { position: absolute; top: 18px; right: 22px; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font-size: 30px; cursor: pointer; --g1: #ff9a8a; --g2: #ff4d5e; --g3: #a8192a; border-width: 3px; }
+  .item { display: flex; align-items: center; gap: 18px; padding: 16px 18px; border-radius: 30px; background: rgba(255,255,255,.18); border: 3px solid rgba(255,255,255,.6); }
+  .item .ic { width: 96px; height: 96px; border-radius: 26px; display: grid; place-items: center; font-size: 56px; background: linear-gradient(180deg, #fff, #d8f2ff); box-shadow: inset 0 -5px 0 rgba(0,60,140,.18); flex: none; }
+  .item .info { flex: 1; min-width: 0; }
+  .item .nm { font-size: 34px; }
+  .item .ds { font-family: Sora, sans-serif; font-weight: 700; font-size: 18px; opacity: .95; margin-top: 2px; }
+  .item .lvbar { display: flex; gap: 5px; margin-top: 8px; }
+  .item .lvbar i { flex: 1; max-width: 22px; height: 10px; border-radius: 5px; background: rgba(0,40,110,.35); }
+  .item .lvbar i.on { background: #fff; }
+  .buy { flex: none; padding: 14px 22px; font-size: 30px; cursor: pointer; white-space: nowrap; --g1: #8ff07a; --g2: #25b84a; --g3: #137a2d; }
+  .buy.no { filter: grayscale(.7) brightness(.85); cursor: default; }
+
+  /* win */
+  #win { position: absolute; inset: 0; display: none; place-content: center; text-align: center; z-index: 6; background: radial-gradient(circle, rgba(0,60,140,.35), rgba(0,20,60,.75)); }
+  #win.show { display: grid; animation: popin .5s cubic-bezier(.2,1.6,.4,1); }
+  #win .big { font-size: 110px; line-height: .95; color: #fff; }
+  #win .sub { font-size: 38px; color: #fff; margin-top: 18px; }
+  #help { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font-family: Sora, sans-serif; font-weight: 800; font-size: 18px; color: #fff; text-shadow: 0 2px 6px rgba(0,30,80,.8); opacity: .9; }
+</style></head>
+<body>
+<div id="stage">
+  <canvas id="c" width="720" height="1280"></canvas>
+
+  <div id="top" class="gloss lg">
+    <div class="label outline">WATER LEFT</div>
+    <div class="value outline"><span id="water">0</span><small>L</small></div>
+    <div class="bar"><div class="fill" id="wfill"></div><div class="pct outline" id="wpct">100%</div></div>
+    <div id="ocean" class="outline">OCEAN 1 · THE LAGOON</div>
+  </div>
+
+  <div id="money" class="chip gloss lg outline"><span class="b">$</span><span id="cash">0</span></div>
+  <div id="lvl" class="chip gloss lg outline"><span class="b">🥤</span><span>LV <span id="slv">1</span></span></div>
+
+  <div id="pops"></div>
+
+  <div id="drink" class="gloss lg outline" title="Hold to drink (or hold Space)"><div><div class="t">DRINK!</div><div class="s" id="rate">HOLD</div></div></div>
+  <div id="shopBtn" class="gloss lg outline">SHOP<span class="dot">!</span></div>
+
+  <div id="shop" class="gloss lg">
+    <div class="close gloss lg outline" id="shopClose">✕</div>
+    <h2 class="outline">UPGRADE SHOP</h2>
+    <div class="item">
+      <div class="ic">🥤</div>
+      <div class="info">
+        <div class="nm outline">BIGGER STRAW</div>
+        <div class="ds" id="strawDesc">Every gulp drinks more water</div>
+        <div class="lvbar" id="strawBar"></div>
+      </div>
+      <div class="buy gloss lg outline" id="buyStraw">$0</div>
+    </div>
+  </div>
+
+  <div id="win"><div><div class="big lg outline">OCEAN<br>DRUNK!</div><div class="sub lg outline" id="winSub">Next ocean coming up…</div></div></div>
+  <div id="help">🎁 Gifts add water · <span id="helpGifts">🌹 Rose</span> helps you drink</div>
+</div>
+
+<script src="../overlay.js"></script>
+<script>
+/* ---------- settings from the link ---------- */
+const P = CO.params;
+const LPC = Math.max(1, CO.num('lpc', 400));          // litres added per coin by normal gifts
+const HPC = Math.max(1, CO.num('hpc', 1500));         // litres drunk per coin by helper gifts
+const HELPERS = (P.get('helpers') || 'Rose,TikTok,Heart Me').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+document.getElementById('helpGifts').textContent = HELPERS.length ? HELPERS.map((h) => h.replace(/\b\w/g, (c) => c.toUpperCase())).join(', ') : 'No gift';
+
+const OCEANS = ['THE LAGOON', 'CORAL BAY', 'TURTLE COVE', 'THE REEF', 'SHARK BAY', 'OPEN SEA', 'THE DEEP', 'THE PACIFIC'];
+const BASE_WATER = 250000, BASE_RATE = 2500, MONEY_PER_L = 0.01;
+const maxFor = (lvl) => Math.round(BASE_WATER * Math.pow(2.2, lvl - 1));
+const rateFor = (s) => BASE_RATE * Math.pow(1.4, s - 1);
+const costFor = (s) => Math.round(150 * Math.pow(1.9, s - 1));
+const MAX_STRAW = 15;
+
+/* ---------- saved progress ---------- */
+const KEY = 'c1-drink-ocean';
+let S = null;
+try { S = JSON.parse(localStorage.getItem(KEY)); } catch {}
+const resetTok = P.get('reset');
+if (!S || (resetTok && S.resetTok !== resetTok)) S = { level: 1, water: maxFor(1), money: 0, straw: 1, resetTok };
+S.resetTok = resetTok || S.resetTok;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+setInterval(save, 2000);
+
+/* ---------- fit to window ---------- */
+const stage = document.getElementById('stage');
+function fit() { const k = Math.min(innerWidth / 720, innerHeight / 1280); stage.style.transform = `translate(-50%,-50%) scale(${k})`; }
+addEventListener('resize', fit); fit();
+
+/* ---------- canvas scene ---------- */
+const c = document.getElementById('c'), ctx = c.getContext('2d');
+const W = 720, H = 1280, FULL_Y = 560, EMPTY_Y = H - 80;
+let t = 0, drinking = false, shownWater = S.water, swirl = 0;
+const clouds = Array.from({ length: 5 }, (_, i) => ({ x: Math.random() * W, y: 120 + i * 70 + Math.random() * 40, s: 0.6 + Math.random() * 0.7, v: 6 + Math.random() * 10 }));
+const bubbles = Array.from({ length: 26 }, () => ({ x: Math.random() * W, y: H - Math.random() * 600, r: 4 + Math.random() * 10, v: 30 + Math.random() * 60 }));
+const fish = Array.from({ length: 6 }, (_, i) => ({ x: Math.random() * W, y: 0.3 + Math.random() * 0.6, v: (Math.random() > .5 ? 1 : -1) * (25 + Math.random() * 40), e: ['🐟', '🐠', '🐡', '🦀', '🐙', '🐬'][i] }));
+const slurp = [];
+const confetti = [];
+
+function waterY(w = shownWater) {
+  const max = maxFor(S.level);
+  const f = Math.max(0, Math.min(1.6, w / max));
+  if (f <= 1) return EMPTY_Y + (FULL_Y - EMPTY_Y) * f;
+  return FULL_Y - (f - 1) * 600; // overflowing: water climbs the screen
+}
+function strawW() { return Math.min(80, 30 + S.straw * 4); }
+
+function drawSky() {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#5cc8ff'); g.addColorStop(.5, '#a7e6ff'); g.addColorStop(1, '#e2f8ff');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // sun
+  const sx = 600, sy = 470;
+  const sg = ctx.createRadialGradient(sx, sy, 10, sx, sy, 140);
+  sg.addColorStop(0, 'rgba(255,250,200,1)'); sg.addColorStop(.35, 'rgba(255,230,120,.9)'); sg.addColorStop(1, 'rgba(255,230,120,0)');
+  ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(sx, sy, 140, 0, Math.PI * 2); ctx.fill();
+  for (const cl of clouds) {
+    cl.x += cl.v * dt; if (cl.x > W + 150) cl.x = -150;
+    drawCloud(cl.x, cl.y + 200, cl.s);
+  }
+}
+function drawCloud(x, y, s) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.fillStyle = 'rgba(255,255,255,.95)';
+  ctx.beginPath(); ctx.arc(0, 0, 40, 0, 7); ctx.arc(45, -18, 50, 0, 7); ctx.arc(95, 0, 38, 0, 7); ctx.arc(48, 14, 40, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(160,210,255,.35)'; ctx.beginPath(); ctx.ellipse(48, 30, 80, 12, 0, 0, 7); ctx.fill();
+  ctx.restore();
+}
+function drawIsland() {
+  // sea floor
+  const fy = H - 60;
+  ctx.fillStyle = '#e8c37a'; ctx.beginPath(); ctx.moveTo(0, fy); ctx.quadraticCurveTo(W / 2, fy - 30, W, fy); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill();
+  // island mound
+  ctx.fillStyle = '#f3d48c'; ctx.beginPath(); ctx.ellipse(W / 2, fy + 10, 250, 90, 0, Math.PI, 0); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.ellipse(W / 2 - 60, fy - 50, 120, 18, -0.1, 0, 7); ctx.fill();
+  // palm
+  ctx.strokeStyle = '#9a6b3c'; ctx.lineWidth = 16; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(W / 2 + 70, fy - 60); ctx.quadraticCurveTo(W / 2 + 90, fy - 170, W / 2 + 50, fy - 250); ctx.stroke();
+  ctx.fillStyle = '#2fb64e';
+  for (let i = 0; i < 6; i++) { ctx.save(); ctx.translate(W / 2 + 50, fy - 250); ctx.rotate(i * 1.05 + Math.sin(t * 1.5) * 0.05); ctx.beginPath(); ctx.ellipse(55, 0, 60, 16, 0.25, 0, 7); ctx.fill(); ctx.restore(); }
+  // treasure chest
+  ctx.save(); ctx.translate(W / 2 - 110, fy - 70);
+  ctx.fillStyle = '#8a4b1e'; ctx.fillRect(-40, -10, 80, 50); ctx.fillStyle = '#b86a2b'; ctx.beginPath(); ctx.ellipse(0, -10, 40, 22, 0, Math.PI, 0); ctx.fill();
+  ctx.fillStyle = '#ffd34d'; ctx.fillRect(-42, 4, 84, 7); ctx.fillRect(-5, -6, 10, 18);
+  ctx.restore();
+}
+function drawWater() {
+  const y0 = waterY();
+  // body
+  const g = ctx.createLinearGradient(0, y0, 0, H);
+  g.addColorStop(0, 'rgba(40,190,255,.92)'); g.addColorStop(1, 'rgba(6,70,170,.97)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.moveTo(0, H);
+  for (let x = 0; x <= W; x += 12) ctx.lineTo(x, y0 + Math.sin(x / 70 + t * 2) * 9 + Math.sin(x / 31 - t * 3) * 4);
+  ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+  // light streaks
+  ctx.save(); ctx.globalAlpha = .12; ctx.fillStyle = '#fff';
+  for (let i = 0; i < 5; i++) { const x = (i * 170 + t * 25) % (W + 200) - 100; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x + 60, y0); ctx.lineTo(x - 40, H); ctx.lineTo(x - 90, H); ctx.fill(); }
+  ctx.restore();
+  // foam line
+  ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 6; ctx.beginPath();
+  for (let x = 0; x <= W; x += 12) { const y = y0 + Math.sin(x / 70 + t * 2) * 9 + Math.sin(x / 31 - t * 3) * 4; x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+  ctx.stroke();
+  // fish + bubbles under the surface
+  ctx.save(); ctx.beginPath(); ctx.rect(0, y0 + 14, W, H); ctx.clip();
+  ctx.font = '44px serif'; ctx.textAlign = 'center';
+  for (const f of fish) {
+    f.x += f.v * dt; if (f.x > W + 60) f.x = -60; if (f.x < -60) f.x = W + 60;
+    const fy = y0 + 40 + f.y * Math.max(40, (H - 120 - y0));
+    ctx.save(); ctx.translate(f.x, fy + Math.sin(t * 2 + f.y * 9) * 6); if (f.v > 0) ctx.scale(-1, 1); ctx.fillText(f.e, 0, 0); ctx.restore();
+  }
+  for (const b of bubbles) {
+    b.y -= b.v * dt; if (b.y < y0) { b.y = H - 20; b.x = Math.random() * W; }
+    ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.beginPath(); ctx.arc(b.x - b.r * .35, b.y - b.r * .35, b.r * .3, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+  // whirlpool at the straw while drinking
+  if (drinking || swirl > 0.02) {
+    ctx.save(); ctx.translate(W / 2, y0 + 6); ctx.scale(1, 0.32);
+    for (let i = 0; i < 4; i++) {
+      ctx.strokeStyle = `rgba(255,255,255,${0.55 * swirl})`; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.arc(0, 0, 40 + i * 45, t * 6 + i, t * 6 + i + 4); ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+function drawStraw() {
+  const y0 = waterY(), w = strawW(), x = W / 2;
+  const top = -40, bot = y0 + 70;
+  ctx.save();
+  ctx.beginPath(); ctx.roundRect(x - w / 2, top, w, bot - top, w / 2); ctx.clip();
+  ctx.fillStyle = '#fff'; ctx.fillRect(x - w / 2, top, w, bot - top);
+  ctx.fillStyle = '#ff2e4d';
+  for (let y = top - w; y < bot; y += w * 0.9) { ctx.beginPath(); ctx.moveTo(x - w / 2, y); ctx.lineTo(x + w / 2, y - w * .5); ctx.lineTo(x + w / 2, y - w * .05); ctx.lineTo(x - w / 2, y + w * .45); ctx.fill(); }
+  // water going up the straw
+  for (const p of slurp) { ctx.fillStyle = 'rgba(40,170,255,.85)'; ctx.beginPath(); ctx.ellipse(x, p.y, w * .32, w * .5, 0, 0, 7); ctx.fill(); }
+  // gloss
+  const gg = ctx.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
+  gg.addColorStop(0, 'rgba(0,0,0,.18)'); gg.addColorStop(.3, 'rgba(255,255,255,.55)'); gg.addColorStop(.45, 'rgba(255,255,255,0)'); gg.addColorStop(1, 'rgba(0,0,0,.22)');
+  ctx.fillStyle = gg; ctx.fillRect(x - w / 2, top, w, bot - top);
+  ctx.restore();
+}
+function drawConfetti() {
+  for (let i = confetti.length - 1; i >= 0; i--) {
+    const p = confetti[i]; p.vy += 600 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt;
+    if (p.y > H + 40) { confetti.splice(i, 1); continue; }
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-8, -4, 16, 8); ctx.restore();
+  }
+}
+
+/* ---------- game loop ---------- */
+let last = performance.now(), dt = 0, winning = false;
+function loop(now) {
+  dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+  if (drinking && !winning && S.water > 0) {
+    const d = Math.min(S.water, rateFor(S.straw) * dt);
+    S.water -= d; S.money += d * MONEY_PER_L;
+    if (Math.random() < dt * 14) slurp.push({ y: waterY() + 40 });
+  }
+  swirl += ((drinking ? 1 : 0) - swirl) * Math.min(1, dt * 4);
+  for (let i = slurp.length - 1; i >= 0; i--) { slurp[i].y -= 700 * dt; if (slurp[i].y < -60) slurp.splice(i, 1); }
+  shownWater += (S.water - shownWater) * Math.min(1, dt * 6);
+  if (!winning && S.water <= 0.5) win();
+  drawSky(); drawIsland(); drawWater(); drawStraw(); drawConfetti();
+  hud();
+  requestAnimationFrame(loop);
+}
+
+/* ---------- HUD ---------- */
+const $ = (id) => document.getElementById(id);
+const fmtL = (n) => Math.max(0, Math.round(n)).toLocaleString();
+const fmtMoney = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'K' : Math.floor(n).toLocaleString());
+function hud() {
+  const max = maxFor(S.level);
+  const f = shownWater / max;
+  $('water').textContent = fmtL(shownWater);
+  $('wfill').style.width = Math.min(100, Math.max(0, f * 100)) + '%';
+  $('wpct').textContent = Math.max(0, Math.round(f * 100)) + '%';
+  $('ocean').textContent = `OCEAN ${S.level} · ${OCEANS[(S.level - 1) % OCEANS.length]}`;
+  $('cash').textContent = fmtMoney(S.money);
+  $('slv').textContent = S.straw;
+  $('rate').textContent = drinking ? '-' + fmtMoney(rateFor(S.straw)) + ' L/S' : 'HOLD';
+  const cost = costFor(S.straw), maxed = S.straw >= MAX_STRAW;
+  $('buyStraw').textContent = maxed ? 'MAX' : '$' + fmtMoney(cost);
+  $('buyStraw').classList.toggle('no', maxed || S.money < cost);
+  $('shopBtn').classList.toggle('can', !maxed && S.money >= cost);
+  $('strawDesc').textContent = maxed ? 'Biggest straw in the world!' : `${fmtMoney(rateFor(S.straw))} → ${fmtMoney(rateFor(S.straw + 1))} litres per second`;
+}
+function strawBar() { $('strawBar').innerHTML = Array.from({ length: MAX_STRAW }, (_, i) => `<i class="${i < S.straw ? 'on' : ''}"></i>`).join(''); }
+strawBar();
+
+/* ---------- drinking (creator) ---------- */
+const drinkBtn = $('drink');
+const setDrink = (on) => { drinking = on; drinkBtn.classList.toggle('on', on); };
+drinkBtn.addEventListener('pointerdown', (e) => { drinkBtn.setPointerCapture(e.pointerId); setDrink(true); });
+drinkBtn.addEventListener('pointerup', () => setDrink(false));
+drinkBtn.addEventListener('pointercancel', () => setDrink(false));
+addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); setDrink(true); } });
+addEventListener('keyup', (e) => { if (e.code === 'Space') setDrink(false); });
+addEventListener('blur', () => setDrink(false));
+
+/* ---------- shop (creator) ---------- */
+$('shopBtn').addEventListener('click', () => $('shop').classList.add('open'));
+$('shopClose').addEventListener('click', () => $('shop').classList.remove('open'));
+$('buyStraw').addEventListener('click', () => {
+  const cost = costFor(S.straw);
+  if (S.straw >= MAX_STRAW || S.money < cost) return;
+  S.money -= cost; S.straw++; save(); strawBar();
+  popup({ cls: 'help', html: `🥤 <span class="lg">BIGGER STRAW! LV ${S.straw}</span>` });
+});
+
+/* ---------- viewers' gifts ---------- */
+function popup({ cls, html }) {
+  const el = document.createElement('div');
+  el.className = `pop gloss lg outline ${cls}`;
+  el.innerHTML = html;
+  const box = $('pops');
+  box.prepend(el);
+  while (box.children.length > 5) box.lastChild.remove();
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 500); }, 4500);
+}
+const av = (u) => u.avatar ? `<img class="av" src="${CO.esc(u.avatar)}" referrerpolicy="no-referrer">` : `<span class="av">${CO.esc((u.name || '?')[0].toUpperCase())}</span>`;
+CO.on('gift', (e) => {
+  if (winning) return;
+  const name = (e.gift.name || '').toLowerCase();
+  const gimg = e.gift.image ? `<img class="gift" src="${CO.esc(e.gift.image)}" referrerpolicy="no-referrer">` : '🎁';
+  const coins = Math.max(1, e.coins || 1);
+  if (HELPERS.includes(name)) {
+    const d = Math.min(S.water, coins * HPC);
+    S.water -= d; S.money += d * MONEY_PER_L * 0.5;
+    popup({ cls: 'help', html: `${av(e.user)}${gimg}<span>${CO.esc(e.user.name)} DRANK ${fmtMoney(d)} L</span>` });
+  } else {
+    const add = coins * LPC;
+    S.water = Math.min(maxFor(S.level) * 1.6, S.water + add);
+    popup({ cls: 'troll', html: `${av(e.user)}${gimg}<span>${CO.esc(e.user.name)} +${fmtMoney(add)} L</span>` });
+  }
+  save();
+});
+
+/* ---------- ocean drunk! ---------- */
+function win() {
+  winning = true; setDrink(false);
+  $('winSub').textContent = `Next: ${OCEANS[S.level % OCEANS.length]}`;
+  $('win').classList.add('show');
+  for (let i = 0; i < 160; i++) confetti.push({ x: W / 2, y: H / 2, vx: (Math.random() - .5) * 1100, vy: -300 - Math.random() * 900, r: 0, vr: (Math.random() - .5) * 12, c: ['#ff2e63', '#ffd34d', '#2fe39a', '#5fd0ff', '#b45cff'][i % 5] });
+  setTimeout(() => {
+    S.level++; S.water = maxFor(S.level); shownWater = 0; save();
+    $('win').classList.remove('show'); winning = false;
+  }, 5000);
+}
+
+requestAnimationFrame(loop);
+</script>
+</body></html>

@@ -190,7 +190,7 @@ class TikTokSession extends EventEmitter {
   }
 
   // Fake events so overlays can be tested without being LIVE.
-  simulate(kind) {
+  simulate(kind, giftName) {
     const names = ['luna.vibes', 'jaxon_88', 'mia.creates', 'kobe.aus', 'zara_xo', 'noah.gg', 'ivy.rose'];
     const n = names[Math.floor(Math.random() * names.length)];
     const user = { id: 'test_' + n, handle: n, name: n, avatar: '' };
@@ -210,7 +210,8 @@ class TikTokSession extends EventEmitter {
       this.stats.likes += 15;
       this.emit('event', { type: 'like', user, count: 15, test: true });
     } else {
-      const g = gifts[Math.floor(Math.random() * gifts.length)];
+      const pool = giftName ? gifts.filter((x) => x.name.toLowerCase() === String(giftName).toLowerCase()) : gifts;
+      const g = (pool.length ? pool : [{ name: giftName, diamonds: 1 }])[Math.floor(Math.random() * (pool.length || 1))];
       const n = g.diamonds <= 5 ? 1 + Math.floor(Math.random() * 25) : 1 + Math.floor(Math.random() * 3);
       this.addGift(user, { ...g, image: '' }, n, true);
       return;
