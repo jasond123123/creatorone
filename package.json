@@ -1,6 +1,6 @@
 {
   "name": "creatorone",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "description": "CreatorOne - agency hub for TikTok LIVE creators",
   "main": "main.js",
   "scripts": {
@@ -45,11 +45,15 @@
       "signAndEditExecutable": true
     },
     "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
       "installerIcon": "assets/icon.ico",
       "uninstallerIcon": "assets/icon.ico",
       "shortcutName": "CreatorOne",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
       "artifactName": "CreatorOne-Setup-${version}.${ext}"
     },
     "portable": {

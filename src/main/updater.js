@@ -49,7 +49,7 @@ function check() {
 }
 
 function install() {
-  if (autoUpdater && status.state === 'ready') autoUpdater.quitAndInstall(false, true);
+  if (autoUpdater && status.state === 'ready') autoUpdater.quitAndInstall(true, true); // silent install, then reopen the app
 }
 
 module.exports = { init, check, install, get: () => status };
