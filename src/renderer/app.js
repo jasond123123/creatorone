@@ -67,7 +67,7 @@ async function boot() {
   state.info = await c1.app.info();
   state.settings = await c1.settings.get();
   $('#app-ver').textContent = 'v' + state.info.version;
-  $('#about-text').textContent = `CreatorOne v${state.info.version}. Overlays are served at http://127.0.0.1:${state.info.overlayPort}.`;
+  $('#about-text').textContent = `CreatorOne v${state.info.version}`;
   if (!state.info.discordConfigured) {
     showLoginError('Discord login isn’t set up yet. The app owner needs to add a Discord Client ID to config.json.');
   }
