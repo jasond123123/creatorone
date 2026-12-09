@@ -1,0 +1,52 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Gift Alerts</title><link rel="stylesheet" href="overlay.css">
+<style>
+  body { height: 100vh; display: grid; place-items: start center; padding-top: 40px; }
+  .alert { display: flex; align-items: center; gap: 18px; padding: 18px 28px 18px 18px; min-width: 460px; border-radius: 26px; position: relative; overflow: hidden; }
+  .alert::before { content: ''; position: absolute; inset: 0; background: linear-gradient(120deg, rgba(124,92,255,.35), rgba(0,224,198,.18)); }
+  .alert > * { position: relative; }
+  .alert .av { width: 64px; height: 64px; font-size: 22px; border: 3px solid rgba(255,255,255,.8); }
+  .gimg { width: 64px; height: 64px; object-fit: contain; filter: drop-shadow(0 6px 12px rgba(0,0,0,.4)); }
+  .gicon { width: 64px; height: 64px; border-radius: 18px; display: grid; place-items: center; font-size: 34px; }
+  .who { font-family: Sora; font-weight: 800; font-size: 24px; letter-spacing: -.02em; }
+  .what { font-weight: 700; font-size: 18px; color: rgba(255,255,255,.88); margin-top: 2px; }
+  .what b { color: #ffcf6b; }
+  .show { animation: pop .5s cubic-bezier(.2, 1.4, .4, 1) both; }
+  .hide { animation: out .35s ease both; }
+  @keyframes pop { from { opacity: 0; transform: translateY(-30px) scale(.85); } }
+  @keyframes out { to { opacity: 0; transform: translateY(-20px) scale(.95); } }
+</style></head>
+<body>
+  <div id="stage"></div>
+<script src="overlay.js"></script>
+<script>
+  const min = CO.num('min', 1);
+  const follows = CO.num('follows', 1) !== 0;
+  const dur = Math.max(2, CO.num('seconds', 5)) * 1000;
+  const queue = [];
+  let busy = false;
+  const stage = document.getElementById('stage');
+
+  function next() {
+    if (busy || !queue.length) return;
+    busy = true;
+    const a = queue.shift();
+    stage.innerHTML = `<div class="alert panel show">${CO.avatar(a.user)}<div style="flex:1"><div class="who">${CO.esc(a.user.name)}</div><div class="what">${a.text}</div></div>${a.right || ''}</div>`;
+    setTimeout(() => {
+      const el = stage.firstElementChild; if (el) el.className = 'alert panel hide';
+      setTimeout(() => { stage.innerHTML = ''; busy = false; next(); }, 400);
+    }, CO.preview ? 999999 : dur);
+  }
+  function push(a) { queue.push(a); if (queue.length > 30) queue.shift(); next(); }
+
+  CO.on('gift', (e) => {
+    if (e.coins < min) return;
+    push({ user: e.user,
+      text: `sent ${e.count > 1 ? e.count + '× ' : ''}${CO.esc(e.gift.name)} · <b>${CO.fmt(e.coins)} coins</b>`,
+      right: e.gift.image ? `<img class="gimg" src="${CO.esc(e.gift.image)}" referrerpolicy="no-referrer">` : `<div class="gicon grad">🎁</div>` });
+  });
+  CO.on('follow', (e) => { if (follows) push({ user: e.user, text: 'just followed! 💜', right: '<div class="gicon grad">✨</div>' }); });
+
+  if (CO.preview) push({ user: CO.SAMPLE_USERS[0], text: 'sent 3× Rose · <b>3 coins</b>', right: '<div class="gicon grad">🎁</div>' });
+</script>
+</body></html>

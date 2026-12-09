@@ -1,0 +1,24 @@
+/* Shared look for Top Gift / Top Streak */
+body { height: 100vh; display: grid; place-items: center; }
+.top {
+  width: 420px; display: grid; justify-items: center; text-align: center; gap: 2px;
+  font-family: Sora, sans-serif; font-weight: 800; text-transform: uppercase; letter-spacing: .01em;
+  --ink: rgba(8, 10, 24, .85);
+  text-shadow: 0 3px 0 var(--ink), 0 -1px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 8px 22px rgba(0, 0, 0, .55);
+}
+.label { font-size: 26px; color: #f2f3ff; display: flex; align-items: center; gap: 10px; }
+.label::before, .label::after { content: ''; width: 26px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, #7c5cff, #00e0c6); box-shadow: none; }
+.art { position: relative; width: 190px; height: 190px; display: grid; place-items: center; margin: 4px 0 -6px; }
+.art::before {
+  content: ''; position: absolute; inset: 14%; border-radius: 50%;
+  background: radial-gradient(circle, rgba(124, 92, 255, .55), rgba(0, 224, 198, .15) 60%, transparent 72%);
+  filter: blur(8px); animation: glow 3s ease-in-out infinite;
+}
+.art img { position: relative; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .5)); animation: float 3.2s ease-in-out infinite; }
+.art .none { position: relative; font-size: 84px; text-shadow: none; }
+.name { font-size: 40px; line-height: 1.05; color: #fff; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.value { font-size: 30px; color: #ffcf4d; }
+.pop { animation: pop .6s cubic-bezier(.2, 1.5, .4, 1) both; }
+@keyframes pop { 0% { transform: scale(.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes float { 50% { transform: translateY(-6px) rotate(-2deg); } }
+@keyframes glow { 50% { opacity: .55; transform: scale(1.08); } }

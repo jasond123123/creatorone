@@ -1,0 +1,708 @@
+/* CreatorOne renderer */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (n) => {
+  n = Number(n) || 0;
+  if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'M';
+  if (n >= 1e4) return (n / 1e3).toFixed(n >= 1e5 ? 0 : 1).replace(/\.0$/, '') + 'K';
+  return n.toLocaleString();
+};
+const hue = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+const initials = (s) => String(s || '?').replace(/[^\p{L}\p{N} ]/gu, '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+const ago = (t) => {
+  if (!t) return 'Never';
+  const s = (Date.now() - t) / 1000;
+  if (s < 60) return 'Just now';
+  if (s < 3600) return Math.floor(s / 60) + 'm ago';
+  if (s < 86400) return Math.floor(s / 3600) + 'h ago';
+  if (s < 86400 * 30) return Math.floor(s / 86400) + 'd ago';
+  return new Date(t).toLocaleDateString();
+};
+const bytes = (b) => (b / 1024 ** 3).toFixed(1) + ' GB';
+
+function avatarHtml(user, cls = 'av') {
+  if (user?.avatar) return `<img class="${cls}" src="${esc(user.avatar)}" alt="" referrerpolicy="no-referrer" data-fallback="${esc(initials(user.name))}">`;
+  const h = hue(user?.name || '');
+  return `<div class="${cls}" style="background:linear-gradient(135deg,hsl(${h} 70% 55%),hsl(${(h + 50) % 360} 70% 45%))">${esc(initials(user?.name))}</div>`;
+}
+
+// Broken avatar images fall back to initials.
+document.addEventListener('error', (e) => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement) || !img.dataset.fallback) return;
+  const d = document.createElement('div');
+  d.className = img.className;
+  d.textContent = img.dataset.fallback;
+  d.style.background = 'linear-gradient(135deg,#7c5cff,#3d8bff)';
+  img.replaceWith(d);
+}, true);
+
+function toast(msg, err = false) {
+  const t = document.createElement('div');
+  t.className = 'toast' + (err ? ' err' : '');
+  t.textContent = msg;
+  $('#toasts').appendChild(t);
+  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, 3200);
+}
+
+const state = {
+  user: null,
+  info: {},
+  settings: {},
+  live: { status: 'disconnected', username: '' },
+  stats: {},
+  leaderboard: [],
+  feed: [],
+  feedFilter: 'all',
+  games: [],
+  libSort: 'name',
+  libView: 'grid',
+  libFilter: '',
+};
+
+/* ================= Boot / auth ================= */
+async function boot() {
+  hydrateIcons();
+  state.info = await c1.app.info();
+  state.settings = await c1.settings.get();
+  $('#app-ver').textContent = 'v' + state.info.version;
+  $('#about-text').textContent = `CreatorOne v${state.info.version}. Overlays are served at http://127.0.0.1:${state.info.overlayPort}.`;
+  if (!state.info.discordConfigured) {
+    showLoginError('Discord login isn’t set up yet. The app owner needs to add a Discord Client ID to config.json.');
+  }
+  let user = null;
+  try { user = await c1.auth.get(); } catch {}
+  const bootEl = $('#boot');
+  setTimeout(() => { bootEl.classList.add('out'); setTimeout(() => bootEl.remove(), 400); }, 500);
+  if (user) enterApp(user); else showLogin();
+}
+
+function showLogin() {
+  $('#shell').classList.add('hidden');
+  $('#login').classList.remove('hidden');
+}
+
+function showLoginError(msg) {
+  const e = $('#login-error');
+  e.textContent = msg;
+  e.classList.toggle('hidden', !msg);
+}
+
+$('#btn-discord').addEventListener('click', async () => {
+  showLoginError('');
+  $('#btn-discord').disabled = true;
+  $('#login-wait').classList.remove('hidden');
+  try {
+    const user = await c1.auth.login();
+    enterApp(user);
+  } catch (e) {
+    const msg = String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+    if (!/cancel|closed/i.test(msg)) showLoginError(msg);
+  } finally {
+    $('#btn-discord').disabled = false;
+    $('#login-wait').classList.add('hidden');
+  }
+});
+$('#btn-login-cancel').addEventListener('click', () => c1.auth.cancel());
+
+async function logout() {
+  await c1.auth.logout();
+  state.user = null;
+  $('#user-chip').classList.remove('open');
+  showLogin();
+  toast('Logged out');
+}
+$('#btn-logout').addEventListener('click', logout);
+$('#btn-logout-2').addEventListener('click', logout);
+
+function enterApp(user) {
+  state.user = user;
+  $('#login').classList.add('hidden');
+  $('#shell').classList.remove('hidden');
+  for (const img of [$('#user-avatar'), $('#set-avatar')]) {
+    img.onerror = () => { img.onerror = null; img.src = 'icon.png'; };
+    img.src = user.avatar || 'icon.png';
+  }
+  $('#user-name').textContent = user.displayName;
+  $('#set-name').textContent = user.displayName;
+  $('#set-handle').textContent = '@' + user.username + ' · Discord';
+  const h = new Date().getHours();
+  $('#home-hello').textContent = `${h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}, ${user.displayName}`;
+  $('#home-date').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  fillSettings();
+  $$('[data-connect-form] input').forEach((i) => { if (!i.value) i.value = state.settings.tiktokUsername || ''; });
+  state.libSort = state.settings.librarySort || 'name';
+  state.libView = state.settings.libraryView || 'grid';
+  $('#lib-sort').value = state.libSort;
+  loadLibrary();
+  renderOverlays();
+  pollGifts();
+  c1.tiktok.snapshot().then(({ stats, leaderboard }) => {
+    state.stats = stats; state.leaderboard = leaderboard;
+    state.live = { status: stats.status, username: stats.username };
+    renderLive();
+    if (state.settings.autoConnect && state.settings.tiktokUsername && stats.status === 'disconnected') connectTikTok(state.settings.tiktokUsername, true);
+  });
+}
+
+/* ================= Navigation ================= */
+const titles = { home: 'Home', live: 'LIVE Dashboard', overlays: 'Overlays', library: 'Library', settings: 'Settings' };
+function go(page) {
+  $$('.page').forEach((p) => p.classList.toggle('active', p.dataset.page === page));
+  $$('.rail-btn').forEach((b) => b.classList.toggle('active', b.dataset.nav === page));
+  $('#crumb').textContent = titles[page] || '';
+  $('#user-chip').classList.remove('open');
+  if (page === 'library') refreshStorage();
+}
+document.addEventListener('click', (e) => {
+  const nav = e.target.closest('[data-nav]');
+  if (nav) { go(nav.dataset.nav); return; }
+  const ext = e.target.closest('[data-ext]');
+  if (ext) { e.preventDefault(); c1.app.openExternal(ext.dataset.ext); }
+});
+$('#user-chip').addEventListener('click', (e) => {
+  if (e.target.closest('.menu')) return;
+  $('#user-chip').classList.toggle('open');
+});
+document.addEventListener('mousedown', (e) => {
+  if (!e.target.closest('#user-chip')) $('#user-chip').classList.remove('open');
+  if (!e.target.closest('.game-menu') && !e.target.closest('.more')) closeGameMenu();
+});
+$('#live-pill').addEventListener('click', () => go('live'));
+
+/* ================= TikTok LIVE ================= */
+const STAT_DEFS = [
+  { k: 'viewers', label: 'Viewers', icon: 'eye', c: '#3d8bff' },
+  { k: 'likes', label: 'Likes', icon: 'heart', c: '#ff4f9a' },
+  { k: 'coins', label: 'Coins', icon: 'coin', c: '#ffb547' },
+  { k: 'gifts', label: 'Gifts', icon: 'gift', c: '#7c5cff' },
+  { k: 'follows', label: 'New follows', icon: 'userplus', c: '#00e0c6' },
+  { k: 'shares', label: 'Shares', icon: 'share', c: '#2fe39a' },
+];
+const lastVals = {};
+function statTiles(keys) {
+  return STAT_DEFS.filter((d) => keys.includes(d.k)).map((d) => `
+    <div class="stat" style="--c:${d.c}">
+      <div class="stat-top"><i>${icon(d.icon)}</i>${d.label}</div>
+      <div class="stat-val" data-stat="${d.k}">${fmt(state.stats[d.k])}</div>
+    </div>`).join('');
+}
+function updateStatValues() {
+  $$('[data-stat]').forEach((el) => {
+    const k = el.dataset.stat;
+    const v = fmt(state.stats[k]);
+    if (el.textContent !== v) {
+      el.textContent = v;
+      el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+    }
+  });
+}
+
+function renderLive() {
+  if (!$('#home-stats').children.length) $('#home-stats').innerHTML = statTiles(['viewers', 'likes', 'coins', 'follows']);
+  if (!$('#live-stats').children.length) $('#live-stats').innerHTML = statTiles(STAT_DEFS.map((d) => d.k));
+  updateStatValues();
+  renderStatus();
+  renderLeaders();
+  renderFeed();
+}
+
+const TT_LOGO = '<img class="tt" src="tiktok-logo.png" alt="TikTok">';
+function renderStatus() {
+  const s = state.live.status;
+  const pill = $('#live-pill');
+  pill.classList.toggle('on', s === 'connected');
+  pill.classList.toggle('wait', s === 'connecting');
+  pill.classList.toggle('off', s === 'disconnected');
+  $('#live-pill-text').textContent = s === 'connected' ? `LIVE · @${state.live.username}` : s === 'connecting' ? 'Connecting…' : 'Not connected';
+  $$('[data-connect-btn]').forEach((b) => {
+    b.disabled = s === 'connecting';
+    b.textContent = s === 'connected' ? 'Disconnect' : s === 'connecting' ? 'Connecting…' : 'Connect';
+    b.classList.toggle('stop', s === 'connected');
+  });
+  $$('[data-connect-form] input').forEach((i) => { i.disabled = s !== 'disconnected'; });
+  const av = $('#lb-avatar');
+  av.classList.toggle('on', s === 'connected');
+  if (s === 'connected') {
+    av.innerHTML = state.live.avatar ? `<img src="${esc(state.live.avatar)}" referrerpolicy="no-referrer" alt="">` : TT_LOGO;
+    $('#lb-title').textContent = '@' + state.live.username;
+    $('#lb-sub').textContent = state.live.title || 'Connected to your LIVE';
+  } else {
+    av.innerHTML = TT_LOGO;
+    $('#lb-title').textContent = s === 'connecting' ? 'Connecting to @' + state.live.username + '…' : 'Not connected';
+    $('#lb-sub').textContent = 'Enter your @username and connect while you’re LIVE';
+  }
+}
+
+function setConnectMsg(msg, kind = '') {
+  $$('[data-connect-msg]').forEach((m) => { m.textContent = msg || ''; m.className = 'connect-msg ' + kind; });
+}
+
+async function connectTikTok(username, quiet = false) {
+  setConnectMsg('');
+  try {
+    await c1.tiktok.connect(username);
+    setConnectMsg('');
+    toast(`Connected to @${state.live.username}'s LIVE`);
+  } catch (e) {
+    const msg = String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+    setConnectMsg(msg, 'err');
+    if (!quiet) toast(msg, true);
+  }
+}
+
+$$('[data-connect-form]').forEach((form) => {
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (state.live.status === 'connected') { c1.tiktok.disconnect(); return; }
+    const u = form.username.value.trim().replace(/^@/, '');
+    if (!u) { setConnectMsg('Type your TikTok @username first.', 'err'); return; }
+    $$('[data-connect-form] input').forEach((i) => { i.value = u; });
+    state.settings.tiktokUsername = u;
+    $('#set-username').value = u;
+    connectTikTok(u);
+  });
+});
+
+c1.tiktok.onStatus((s) => {
+  state.live = { ...state.live, ...s };
+  renderStatus();
+  if (s.status === 'disconnected' && s.reason) setConnectMsg(s.reason, 'err');
+});
+c1.tiktok.onStats((s) => { state.stats = s; updateStatValues(); });
+c1.tiktok.onLeaderboard((l) => { state.leaderboard = l; renderLeaders(); });
+c1.tiktok.onEvent((e) => {
+  if (e.type === 'gift-streak' || e.type === 'join' || (e.type === 'like' && e.count < 5)) return;
+  e.at = Date.now();
+  state.feed.unshift(e);
+  if (state.feed.length > 200) state.feed.length = 200;
+  renderFeed();
+});
+
+$$('[data-sim]').forEach((b) => b.addEventListener('click', () => c1.tiktok.simulate(b.dataset.sim)));
+$('#btn-reset').addEventListener('click', async () => {
+  await c1.tiktok.reset();
+  state.feed = [];
+  renderFeed();
+  toast('Stats reset');
+});
+$('#feed-filter').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-f]');
+  if (!b) return;
+  state.feedFilter = b.dataset.f;
+  $$('#feed-filter .chip').forEach((c) => c.classList.toggle('active', c === b));
+  renderFeed();
+});
+
+function evRow(e) {
+  const who = `<div class="who">${esc(e.user?.name)}</div>`;
+  switch (e.type) {
+    case 'gift': {
+      const big = e.coins >= 100;
+      return `<div class="ev gift ${big ? 'big' : ''}">${avatarHtml(e.user)}<div class="body">${who}<div class="what">sent ${e.count > 1 ? e.count + '× ' : ''}${esc(e.gift.name)}</div></div>
+        ${e.gift.image ? `<img class="gimg" src="${esc(e.gift.image)}" referrerpolicy="no-referrer" alt="">` : ''}<span class="tag">${fmt(e.coins)} coins</span></div>`;
+    }
+    case 'chat':
+      return `<div class="ev">${avatarHtml(e.user)}<div class="body">${who}<div class="what">${esc(e.text)}</div></div></div>`;
+    case 'follow':
+      return `<div class="ev">${avatarHtml(e.user)}<div class="body">${who}<div class="what">followed you</div></div><span class="tag">Follow</span></div>`;
+    case 'share':
+      return `<div class="ev">${avatarHtml(e.user)}<div class="body">${who}<div class="what">shared the LIVE</div></div><span class="tag">Share</span></div>`;
+    case 'like':
+      return `<div class="ev">${avatarHtml(e.user)}<div class="body">${who}<div class="what">tapped ${e.count} likes</div></div><span class="tag">Likes</span></div>`;
+    default: return '';
+  }
+}
+
+let feedRaf = 0;
+function renderFeed() {
+  cancelAnimationFrame(feedRaf);
+  feedRaf = requestAnimationFrame(() => {
+    const f = state.feedFilter;
+    const items = state.feed.filter((e) => f === 'all' || e.type === f || (f === 'social' && (e.type === 'follow' || e.type === 'share'))).slice(0, 80);
+    $('#feed').innerHTML = items.length ? items.map(evRow).join('') :
+      `<div class="feed-empty"><i>${icon('radio', 26)}</i><div>${state.live.status === 'connected' ? 'Waiting for activity…' : 'Connect to your LIVE to see gifts, chat and follows here.'}</div></div>`;
+  });
+}
+
+function renderLeaders() {
+  const l = state.leaderboard;
+  $('#leaders').innerHTML = l.length ? l.map((g, i) => `
+    <li class="leader"><span class="rk">${i + 1}</span>${avatarHtml(g.user)}<span class="nm">${esc(g.user.name)}</span>
+    <span class="cn">${icon('coin', 15)}${fmt(g.coins)}</span></li>`).join('')
+    : `<div class="empty-mini">No gifts yet this session</div>`;
+}
+
+/* ================= Overlays ================= */
+const OVERLAYS = [
+  { id: 'topgift', name: 'Top Gift', icon: 'gift', desc: 'The viewer who sent the biggest gift.',
+    opts: [{ k: 'title', label: 'Title', v: 'Top Gift' }] },
+  { id: 'topstreak', name: 'Top Streak', icon: 'trophy', desc: 'The viewer with the longest gift combo streak.',
+    opts: [{ k: 'title', label: 'Title', v: 'Top Streak' }] },
+  { id: 'leaderboard', name: 'Gift Leaderboard', icon: 'trophy', desc: 'Top gifters ranked by coins, updates live.',
+    opts: [{ k: 'title', label: 'Title', v: 'Top Gifters' }, { k: 'limit', label: 'Show top', v: '5', type: 'number' }] },
+  { id: 'alerts', name: 'Gift Alerts', icon: 'bell', desc: 'Pop-up alert for every gift and new follower.',
+    opts: [{ k: 'min', label: 'Min coins', v: '1', type: 'number' }, { k: 'follows', label: 'Follow alerts (1/0)', v: '1', type: 'number' }] },
+  { id: 'chat', name: 'Live Chat', icon: 'chat', desc: 'Your LIVE chat as a clean on-screen box.',
+    opts: [{ k: 'max', label: 'Messages', v: '8', type: 'number' }] },
+  { id: 'goal', name: 'Coin Goal', icon: 'target', desc: 'Progress bar towards a coin target.',
+    opts: [{ k: 'title', label: 'Title', v: 'Coin Goal' }, { k: 'goal', label: 'Goal', v: '1000', type: 'number' }] },
+];
+const ovBase = () => `http://127.0.0.1:${state.info.overlayPort}/overlay/`;
+function ovUrl(o, card) {
+  const q = new URLSearchParams();
+  for (const opt of o.opts) {
+    const v = card ? card.querySelector(`[data-opt="${opt.k}"]`).value : opt.v;
+    if (v !== '' && v != null) q.set(opt.k, v);
+  }
+  return ovBase() + o.id + '?' + q.toString();
+}
+
+function renderOverlays() {
+  const warn = $('#overlay-warning');
+  if (!state.info.overlayOk) {
+    warn.textContent = `Overlays couldn't start: port ${state.info.overlayPort} is in use by another app. Close it and restart CreatorOne.`;
+    warn.classList.remove('hidden');
+  }
+  $('#overlay-grid').innerHTML = OVERLAYS.map((o) => `
+    <div class="card glass ov-card" data-ov="${o.id}">
+      <div class="ov-prev"><iframe src="${ovUrl(o)}&preview=1" tabindex="-1"></iframe></div>
+      <div class="ov-body">
+        <div class="ov-title"><i>${icon(o.icon)}</i><div><h3>${o.name}</h3><div class="muted tiny">${o.desc}</div></div></div>
+        <div class="ov-opts">${o.opts.map((p) => `<label>${p.label}<input data-opt="${p.k}" value="${esc(p.v)}" ${p.type === 'number' ? 'inputmode="numeric"' : ''}></label>`).join('')}</div>
+        <div class="url-row">
+          <input readonly data-url value="${ovUrl(o)}">
+          <button class="icon-btn" data-copy title="Copy link">${icon('copy')}</button>
+          <button class="icon-btn" data-open title="Open in browser">${icon('external')}</button>
+        </div>
+      </div>
+    </div>`).join('');
+
+  $('#home-overlays').innerHTML = OVERLAYS.slice(0, 4).map((o) => `
+    <div class="mini-ov"><div class="ico">${icon(o.icon)}</div><div class="t">${o.name}</div>
+    <button class="btn btn-ghost" data-copy-ov="${o.id}" style="height:32px;padding:0 12px">${icon('copy')}Copy link</button></div>`).join('');
+}
+
+let ovTimer = 0;
+$('#overlay-grid').addEventListener('input', (e) => {
+  const card = e.target.closest('[data-ov]');
+  if (!card || !e.target.matches('[data-opt]')) return;
+  const o = OVERLAYS.find((x) => x.id === card.dataset.ov);
+  const url = ovUrl(o, card);
+  card.querySelector('[data-url]').value = url;
+  clearTimeout(ovTimer);
+  ovTimer = setTimeout(() => { card.querySelector('iframe').src = url + '&preview=1'; }, 400);
+});
+$('#overlay-grid').addEventListener('click', async (e) => {
+  const card = e.target.closest('[data-ov]');
+  if (!card) return;
+  const url = card.querySelector('[data-url]').value;
+  if (e.target.closest('[data-copy]')) { await c1.app.copy(url); toast('Overlay link copied'); }
+  if (e.target.closest('[data-open]')) c1.app.openExternal(url);
+});
+$('#home-overlays').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-copy-ov]');
+  if (!b) return;
+  await c1.app.copy(ovUrl(OVERLAYS.find((o) => o.id === b.dataset.copyOv)));
+  toast('Overlay link copied');
+});
+
+/* ================= Library ================= */
+async function loadLibrary() {
+  state.games = await c1.library.list();
+  renderLibrary();
+}
+
+function coverHtml(g) {
+  if (g.coverUrl) return `<div class="cv" style="background-image:url('${g.coverUrl.replace(/'/g, '%27')}')"></div>`;
+  const h = hue(g.name);
+  return `<div class="cv ph" style="background:linear-gradient(150deg,hsl(${h} 65% 42%),hsl(${(h + 60) % 360} 70% 22%))">${esc(initials(g.name))}</div>`;
+}
+
+function sortedGames() {
+  const f = state.libFilter.toLowerCase();
+  let list = state.games.filter((g) => !f || g.name.toLowerCase().includes(f) || (g.group || '').toLowerCase().includes(f));
+  const by = {
+    name: (a, b) => a.name.localeCompare(b.name),
+    recent: (a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0),
+    added: (a, b) => (b.addedAt || 0) - (a.addedAt || 0),
+    plays: (a, b) => (b.plays || 0) - (a.plays || 0),
+  }[state.libSort];
+  return list.sort(by);
+}
+
+function renderLibrary() {
+  const items = sortedGames();
+  const box = $('#lib-items');
+  box.className = 'lib-grid' + (state.libView === 'list' ? ' list' : '');
+  $$('#lib-view button').forEach((b) => b.classList.toggle('active', b.dataset.v === state.libView));
+  const empty = state.games.length === 0;
+  $('#lib-empty').classList.toggle('hidden', !empty);
+  box.classList.toggle('hidden', empty);
+  box.innerHTML = items.map((g) => `
+    <div class="game" data-id="${g.id}">
+      ${coverHtml(g)}
+      <button class="play" title="Play">${icon('play')}</button>
+      <div class="info">
+        <div class="nm">${esc(g.name)}</div>
+        <div class="meta"><span class="badge ${g.installed ? 'ok' : 'no'}">${g.installed ? 'Ready' : 'Missing'}</span>${g.group ? `<span>${esc(g.group)}</span>` : ''}</div>
+      </div>
+      <div class="stat-cols"><span>Last played: ${ago(g.lastPlayed)}</span><span>Launches: ${g.plays || 0}</span></div>
+      <button class="icon-btn more" title="More">${icon('more')}</button>
+    </div>`).join('') + (!empty && !items.length ? `<div class="empty-mini">No games match “${esc(state.libFilter)}”</div>` : '');
+
+  const groups = new Set(state.games.map((g) => g.group).filter(Boolean));
+  const inst = state.games.filter((g) => g.installed).length;
+  $('#lib-foot').innerHTML = `<span><b>${groups.size}</b> Groups</span><span><b>${state.games.length}</b> Games</span><span><b>${inst}</b> Ready</span><span><b>${state.games.length - inst}</b> Missing</span>`;
+  $('#lib-count').textContent = state.games.length;
+  $('#group-list').innerHTML = [...groups].map((g) => `<option value="${esc(g)}">`).join('');
+
+  const recent = [...state.games].filter((g) => g.lastPlayed).sort((a, b) => b.lastPlayed - a.lastPlayed);
+  const show = (recent.length ? recent : state.games).slice(0, 4);
+  $('#home-recent').innerHTML = show.length ? show.map((g) => `<div class="recent" data-launch="${g.id}">${coverHtml(g)}<div class="nm">${esc(g.name)}</div></div>`).join('')
+    : `<div class="empty-mini">No games yet. <button class="link-btn" data-nav="library">Add one</button></div>`;
+}
+
+async function launch(id) {
+  try {
+    const g = await c1.library.launch(id);
+    toast(`Launching ${g.name}`);
+    loadLibrary();
+  } catch (e) {
+    toast(String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), true);
+  }
+}
+
+$('#lib-items').addEventListener('click', (e) => {
+  const card = e.target.closest('.game');
+  if (!card) return;
+  if (e.target.closest('.play')) launch(card.dataset.id);
+  else if (e.target.closest('.more')) openGameMenu(card.dataset.id, e.target.closest('.more'));
+});
+$('#lib-items').addEventListener('dblclick', (e) => {
+  const card = e.target.closest('.game');
+  if (card && !e.target.closest('button')) launch(card.dataset.id);
+});
+$('#home-recent').addEventListener('click', (e) => {
+  const r = e.target.closest('[data-launch]');
+  if (r) launch(r.dataset.launch);
+});
+
+let menuEl = null;
+function closeGameMenu() { if (menuEl) { menuEl.remove(); menuEl = null; } }
+function openGameMenu(id, anchor) {
+  closeGameMenu();
+  const g = state.games.find((x) => x.id === id);
+  menuEl = document.createElement('div');
+  menuEl.className = 'game-menu';
+  menuEl.innerHTML = `
+    <button data-a="play">${icon('play')}Play</button>
+    <button data-a="edit">${icon('edit')}Edit</button>
+    ${g.installed && !/^[a-z][a-z0-9+.-]*:\/\//i.test(g.target) ? `<button data-a="reveal">${icon('folder')}Show in folder</button>` : ''}
+    <button data-a="remove" class="danger">${icon('trash')}Remove</button>`;
+  document.body.appendChild(menuEl);
+  const r = anchor.getBoundingClientRect();
+  const mw = 190, mh = menuEl.offsetHeight;
+  menuEl.style.left = Math.min(r.right - mw, innerWidth - mw - 10) + 'px';
+  menuEl.style.top = (r.bottom + 6 + mh > innerHeight ? r.top - mh - 6 : r.bottom + 6) + 'px';
+  menuEl.addEventListener('click', async (e) => {
+    const a = e.target.closest('[data-a]')?.dataset.a;
+    closeGameMenu();
+    if (a === 'play') launch(id);
+    if (a === 'edit') openGameModal(g);
+    if (a === 'reveal') c1.library.reveal(id);
+    if (a === 'remove') removeGame(g);
+  });
+}
+
+async function removeGame(g) {
+  await c1.library.remove(g.id);
+  toast(`Removed ${g.name}`);
+  loadLibrary();
+}
+
+$('#lib-filter').addEventListener('input', (e) => { state.libFilter = e.target.value; renderLibrary(); });
+$('#lib-sort').addEventListener('change', (e) => { state.libSort = e.target.value; c1.settings.set({ librarySort: state.libSort }); renderLibrary(); });
+$('#lib-view').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-v]');
+  if (!b) return;
+  state.libView = b.dataset.v;
+  c1.settings.set({ libraryView: state.libView });
+  renderLibrary();
+});
+
+async function refreshStorage() {
+  const s = await c1.app.storage();
+  if (!s) { $('#storage-text').textContent = 'Storage unavailable'; return; }
+  $('#storage-text').textContent = `Storage: ${bytes(s.used)} / ${bytes(s.total)}`;
+  $('#storage-fill').style.width = Math.min(100, (s.used / s.total) * 100).toFixed(1) + '%';
+}
+
+/* ---- Add / edit modal ---- */
+const modal = $('#game-modal');
+const form = $('#game-form');
+let editing = null;
+let pendingCover = null;
+let removeCover = false;
+
+function openGameModal(g = null) {
+  editing = g;
+  pendingCover = null;
+  removeCover = false;
+  form.reset();
+  $('#game-modal-title').textContent = g ? 'Edit game' : 'Add game';
+  $('#btn-delete-game').classList.toggle('hidden', !g);
+  form.name.value = g?.name || '';
+  form.target.value = g?.target || '';
+  form.group.value = g?.group || '';
+  setCoverPreview(g?.coverUrl || '');
+  modal.classList.remove('hidden');
+  setTimeout(() => form.name.focus(), 50);
+}
+function closeModal() { modal.classList.add('hidden'); }
+function setCoverPreview(src) {
+  $('#cover-preview').src = src || '';
+  $('#cover-pick').classList.toggle('has', !!src);
+}
+
+$('#btn-add-game').addEventListener('click', () => openGameModal());
+document.addEventListener('click', (e) => { if (e.target.closest('[data-add-game]')) openGameModal(); });
+modal.addEventListener('mousedown', (e) => { if (e.target === modal) closeModal(); });
+$$('[data-close]', modal).forEach((b) => b.addEventListener('click', closeModal));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal(); });
+
+$('#btn-browse').addEventListener('click', async () => {
+  const r = await c1.library.pickGame();
+  if (!r) return;
+  form.target.value = r.path;
+  if (!form.name.value.trim()) form.name.value = r.name;
+});
+$('#cover-pick').addEventListener('click', async () => {
+  const r = await c1.library.pickImage();
+  if (!r) return;
+  pendingCover = r.path;
+  removeCover = false;
+  setCoverPreview(r.preview);
+});
+$('#btn-delete-game').addEventListener('click', async () => {
+  if (!editing) return;
+  closeModal();
+  removeGame(editing);
+});
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const payload = {
+    id: editing?.id,
+    name: form.name.value,
+    target: form.target.value.trim(),
+    group: form.group.value,
+    newCoverPath: pendingCover,
+    removeCover,
+  };
+  try {
+    await c1.library.save(payload);
+    closeModal();
+    toast(editing ? 'Game updated' : `${payload.name.trim()} added to your library`);
+    loadLibrary();
+  } catch (err) {
+    toast(String(err.message || err), true);
+  }
+});
+
+/* ================= Settings ================= */
+function fillSettings() {
+  $('#set-username').value = state.settings.tiktokUsername || '';
+  $('#set-autoconnect').checked = !!state.settings.autoConnect;
+  $('#set-apikey').value = state.settings.eulerApiKey || '';
+  $('#ov-reset-new').checked = state.settings.resetTopsOnNewStream !== false;
+}
+$('#btn-save-settings').addEventListener('click', async () => {
+  state.settings = await c1.settings.set({
+    tiktokUsername: $('#set-username').value.trim().replace(/^@/, ''),
+    autoConnect: $('#set-autoconnect').checked,
+    eulerApiKey: $('#set-apikey').value.trim(),
+  });
+  if (state.live.status === 'disconnected') $$('[data-connect-form] input').forEach((i) => { i.value = state.settings.tiktokUsername; });
+  toast('Settings saved');
+});
+
+/* ================= Window buttons ================= */
+$('#winctl').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-win]');
+  if (!b) return;
+  if (b.dataset.win === 'min') c1.win.minimize();
+  if (b.dataset.win === 'max') c1.win.toggleMaximize();
+  if (b.dataset.win === 'close') c1.win.close();
+});
+function setMaxIcon(max) {
+  $('#max-ico').innerHTML = max
+    ? '<rect x="1.75" y="3.75" width="6.5" height="6.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M4 3.75V2.9c0-.6.5-1.15 1.15-1.15h4c.6 0 1.1.5 1.1 1.15v4c0 .6-.5 1.1-1.1 1.1H8.25" fill="none" stroke="currentColor" stroke-width="1.2"/>'
+    : '<rect x="1.75" y="1.75" width="8.5" height="8.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/>';
+  $('[data-win=max]').title = max ? 'Restore' : 'Maximise';
+}
+c1.win.onMaximized(setMaxIcon);
+c1.win.isMaximized().then(setMaxIcon);
+$('.topbar').addEventListener('dblclick', (e) => { if (!e.target.closest('button, .user-chip, input')) c1.win.toggleMaximize(); });
+
+/* ================= Top Gift / Top Streak + gift list ================= */
+$('#ov-reset-new').addEventListener('change', async (e) => {
+  state.settings = await c1.settings.set({ resetTopsOnNewStream: e.target.checked });
+});
+$('#btn-reset-tops').addEventListener('click', async () => { await c1.tiktok.resetTops(); toast('Top Gift and Top Streak reset'); });
+function showGiftCount(info) {
+  $('#gift-count').textContent = info.count
+    ? `${info.count.toLocaleString()} TikTok gifts loaded`
+    : 'Gift list not downloaded yet';
+}
+async function pollGifts(tries = 0) {
+  const info = await c1.gifts.info();
+  showGiftCount(info);
+  if (!info.count && tries < 20) setTimeout(() => pollGifts(tries + 1), 1500);
+}
+$('#btn-refresh-gifts').addEventListener('click', async () => {
+  const b = $('#btn-refresh-gifts');
+  b.disabled = true; b.classList.add('loading');
+  $('#gift-count').textContent = 'Updating gift list…';
+  const info = await c1.gifts.refresh();
+  showGiftCount(info);
+  b.disabled = false; b.classList.remove('loading');
+  toast(info.count ? `Gift list updated: ${info.count.toLocaleString()} gifts` : 'Couldn\u2019t download the gift list. Check your internet.', !info.count);
+  $$('#overlay-grid iframe').forEach((f) => { f.src = f.src; });
+});
+
+/* ================= In-app updates ================= */
+let updHidden = false;
+function renderUpdate(u = {}) {
+  const bar = $('#update-bar');
+  const show = (u.state === 'downloading' || u.state === 'ready') && !updHidden;
+  bar.classList.toggle('hidden', !show);
+  bar.classList.toggle('ready', u.state === 'ready');
+  if (u.state === 'downloading') {
+    $('#ub-title').textContent = `Update available: v${u.version}`;
+    $('#ub-sub').textContent = `Downloading\u2026 ${u.percent || 0}%`;
+    $('#ub-fill').style.width = (u.percent || 0) + '%';
+  }
+  if (u.state === 'ready') {
+    $('#ub-title').textContent = `Update ready: v${u.version}`;
+    $('#ub-sub').textContent = 'Restart CreatorOne to finish updating.';
+    $('#ub-fill').style.width = '100%';
+  }
+  $('#btn-update-now').classList.toggle('hidden', u.state !== 'ready');
+  const map = {
+    unsupported: 'Automatic updates work in the installed version of CreatorOne.',
+    idle: 'Updates', checking: 'Checking for updates\u2026', latest: 'You\u2019re on the latest version.',
+    downloading: `Downloading v${u.version}\u2026 ${u.percent || 0}%`, ready: `v${u.version} is ready. Restart to update.`,
+    error: 'Couldn\u2019t check for updates right now.',
+  };
+  $('#upd-status').textContent = map[u.state] || 'Updates';
+  $('#btn-check-update').disabled = u.state === 'unsupported' || u.state === 'checking' || u.state === 'downloading';
+}
+c1.update.onStatus((u) => { if (u.state === 'ready') updHidden = false; renderUpdate(u); if (u.state === 'ready') toast(`CreatorOne v${u.version} is ready to install`); });
+c1.update.get().then(renderUpdate);
+$('#btn-update-now').addEventListener('click', () => c1.update.install());
+$('#btn-update-hide').addEventListener('click', () => { updHidden = true; $('#update-bar').classList.add('hidden'); });
+$('#btn-check-update').addEventListener('click', async () => renderUpdate(await c1.update.check()));
+
+boot();

@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' data: file: https:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; frame-src http://127.0.0.1:*; connect-src 'self' ws://127.0.0.1:*" />
+  <title>CreatorOne</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-fx" aria-hidden="true">
+    <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+    <div class="grid-dots"></div>
+  </div>
+
+  <!-- Window buttons -->
+  <div class="winctl" id="winctl">
+    <button data-win="min" title="Minimise" aria-label="Minimise"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M1.5 6h9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
+    <button data-win="max" title="Maximise" aria-label="Maximise"><svg viewBox="0 0 12 12" width="12" height="12" id="max-ico"><rect x="1.75" y="1.75" width="8.5" height="8.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
+    <button data-win="close" class="close" title="Close" aria-label="Close"><svg viewBox="0 0 12 12" width="12" height="12"><path d="m2 2 8 8M10 2 2 10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
+  </div>
+
+  <!-- Boot / splash -->
+  <div id="boot" class="boot">
+    <img src="logo-white.png" alt="" class="boot-logo" />
+    <div class="boot-bar"><span></span></div>
+  </div>
+
+  <!-- Login -->
+  <section id="login" class="login hidden">
+    <div class="drag-strip"></div>
+    <div class="login-hero">
+      <div class="brand-lg">
+        <div class="mark"><img src="logo-white.png" alt="" /></div>
+        <div>
+          <div class="wordmark">Creator<span>One</span></div>
+          <div class="brand-sub">Agency HQ for TikTok LIVE creators</div>
+        </div>
+      </div>
+      <h1 class="hero-title">Go LIVE.<br /><span class="grad-text">Level up together.</span></h1>
+      <ul class="hero-points">
+        <li><span class="dot"></span>Real-time gifts, likes &amp; viewers from your LIVE</li>
+        <li><span class="dot"></span>Ready-made overlays for TikTok LIVE Studio</li>
+        <li><span class="dot"></span>Your games, one click away</li>
+      </ul>
+    </div>
+    <div class="login-panel">
+      <div class="login-card glass">
+        <h2>Welcome</h2>
+        <p class="muted">Sign in with your Discord account to continue.</p>
+        <button id="btn-discord" class="btn btn-discord">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.4 18.4 0 0 0-5.5 0L8.6 3a19.7 19.7 0 0 0-4.9 1.5C.6 9.1-.3 13.6.1 18.1a19.9 19.9 0 0 0 6 3l1.3-2a12.9 12.9 0 0 1-2-1l.5-.4a14.2 14.2 0 0 0 12.2 0l.5.4c-.6.4-1.3.7-2 1l1.3 2a19.8 19.8 0 0 0 6-3c.5-5.2-.9-9.7-3.6-13.7ZM8 15.3c-1.2 0-2.2-1.1-2.2-2.4S6.8 10.5 8 10.5s2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Z"/></svg>
+          <span>Continue with Discord</span>
+        </button>
+        <div id="login-wait" class="login-wait hidden">
+          <div class="spinner"></div>
+          <div>
+            <div>Finish signing in in your browser…</div>
+            <button id="btn-login-cancel" class="link-btn">Cancel</button>
+          </div>
+        </div>
+        <div id="login-error" class="alert hidden"></div>
+        <p class="tiny muted">We only read your Discord username and avatar.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- App shell -->
+  <div id="shell" class="shell hidden">
+    <header class="topbar">
+      <div class="brand">
+        <div class="mark sm"><img src="logo-white.png" alt="" /></div>
+        <div class="wordmark sm">Creator<span>One</span></div>
+      </div>
+      <div class="top-mid">
+        <div class="crumb" id="crumb">Home</div>
+      </div>
+      <div class="top-right">
+        <button id="live-pill" class="live-pill off" title="TikTok LIVE connection">
+          <img class="tt-mini" src="tiktok-logo.png" alt="" /><span class="pulse"></span><span id="live-pill-text">Not connected</span>
+        </button>
+        <div class="user-chip" id="user-chip" tabindex="0">
+          <img id="user-avatar" alt="" />
+          <div class="user-meta">
+            <div id="user-name" class="user-name"></div>
+            <div class="user-role">Creator</div>
+          </div>
+          <svg class="chev" viewBox="0 0 24 24" width="16" height="16"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div class="menu" id="user-menu">
+            <button data-nav="settings"><i data-icon="settings"></i>Settings</button>
+            <button id="btn-logout" class="danger"><i data-icon="logout"></i>Log out</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <nav class="rail">
+      <button class="rail-btn active" data-nav="home"><i data-icon="home"></i><span>Home</span></button>
+      <button class="rail-btn" data-nav="live"><i data-icon="radio"></i><span>LIVE</span></button>
+      <button class="rail-btn" data-nav="overlays"><i data-icon="layers"></i><span>Overlays</span></button>
+      <button class="rail-btn" data-nav="library"><i data-icon="gamepad"></i><span>Library</span><em id="lib-count" class="rail-badge">0</em></button>
+      <div class="rail-spacer"></div>
+      <button class="rail-btn" data-nav="settings"><i data-icon="settings"></i><span>Settings</span></button>
+      <div class="rail-ver" id="app-ver">v1.0.0</div>
+    </nav>
+
+    <main class="content">
+      <div class="update-bar hidden" id="update-bar">
+        <div class="ub-icon"><i data-icon="refresh"></i></div>
+        <div class="ub-text"><b id="ub-title">Update available</b><span id="ub-sub"></span></div>
+        <div class="ub-progress" id="ub-progress"><span id="ub-fill"></span></div>
+        <button class="btn btn-primary btn-sm hidden" id="btn-update-now">Restart to update</button>
+        <button class="icon-btn" id="btn-update-hide" title="Later"><i data-icon="x"></i></button>
+      </div>
+      <!-- HOME -->
+      <section class="page active" data-page="home">
+        <div class="page-head">
+          <div>
+            <div class="eyebrow" id="home-date"></div>
+            <h1 id="home-hello">Welcome back</h1>
+          </div>
+        </div>
+
+        <div class="home-grid">
+          <div class="card glass connect-hero">
+            <div class="ch-left">
+              <div class="ch-icon"><img src="tiktok-logo.png" alt="TikTok" /></div>
+              <div>
+                <h3>Connect your TikTok LIVE</h3>
+                <p class="muted">Enter your @username while you're LIVE to pull in gifts, likes and viewers.</p>
+              </div>
+            </div>
+            <form class="connect-form" data-connect-form>
+              <div class="at-input"><span>@</span><input name="username" placeholder="yourusername" autocomplete="off" spellcheck="false" /></div>
+              <button class="btn btn-primary" type="submit" data-connect-btn>Connect</button>
+            </form>
+            <div class="connect-msg" data-connect-msg></div>
+          </div>
+
+          <div class="stat-row" id="home-stats"></div>
+
+          <div class="card glass">
+            <div class="card-head">
+              <h3>Recently played</h3>
+              <button class="link-btn" data-nav="library">Open library</button>
+            </div>
+            <div id="home-recent" class="recent-row"></div>
+          </div>
+
+          <div class="card glass">
+            <div class="card-head">
+              <h3>Overlays</h3>
+              <button class="link-btn" data-nav="overlays">See all</button>
+            </div>
+            <div id="home-overlays" class="mini-overlays"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- LIVE -->
+      <section class="page" data-page="live">
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">TikTok</div>
+            <h1>LIVE Dashboard</h1>
+          </div>
+          <div class="head-actions">
+            <div class="test-group" title="Send fake events to test your overlays">
+              <span>Test</span>
+              <button class="chip" data-sim="gift">Gift</button>
+              <button class="chip" data-sim="chat">Chat</button>
+              <button class="chip" data-sim="follow">Follow</button>
+              <button class="chip" data-sim="like">Likes</button>
+            </div>
+            <button class="btn btn-ghost" id="btn-reset"><i data-icon="refresh"></i>Reset stats</button>
+          </div>
+        </div>
+
+        <div class="card glass live-bar">
+          <div class="lb-status">
+            <div class="lb-avatar" id="lb-avatar"><img class="tt" src="tiktok-logo.png" alt="TikTok" /></div>
+            <div>
+              <div class="lb-title" id="lb-title">Not connected</div>
+              <div class="lb-sub muted" id="lb-sub">Enter your @username and connect while you're LIVE</div>
+            </div>
+          </div>
+          <form class="connect-form" data-connect-form>
+            <div class="at-input"><span>@</span><input name="username" placeholder="yourusername" autocomplete="off" spellcheck="false" /></div>
+            <button class="btn btn-primary" type="submit" data-connect-btn>Connect</button>
+          </form>
+        </div>
+        <div class="connect-msg" data-connect-msg></div>
+
+        <div class="stat-row six" id="live-stats"></div>
+
+        <div class="live-cols">
+          <div class="card glass feed-card">
+            <div class="card-head">
+              <h3>Activity</h3>
+              <div class="chips" id="feed-filter">
+                <button class="chip active" data-f="all">All</button>
+                <button class="chip" data-f="gift">Gifts</button>
+                <button class="chip" data-f="chat">Chat</button>
+                <button class="chip" data-f="social">Follows &amp; shares</button>
+              </div>
+            </div>
+            <div class="feed" id="feed"></div>
+          </div>
+          <div class="card glass">
+            <div class="card-head"><h3>Top gifters</h3><span class="muted tiny">this session</span></div>
+            <ol class="leaders" id="leaders"></ol>
+          </div>
+        </div>
+      </section>
+
+      <!-- OVERLAYS -->
+      <section class="page" data-page="overlays">
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">Stream</div>
+            <h1>Overlays</h1>
+            <p class="muted">In TikTok LIVE Studio, choose <b>Add Source → Link</b> and paste an overlay link. Works in OBS as a Browser source too.</p>
+          </div>
+        </div>
+        <div class="ov-tools card glass">
+          <label class="toggle"><input type="checkbox" id="ov-reset-new" /><span class="sw"></span><span>Reset Top Gift &amp; Top Streak on new stream</span></label>
+          <button class="btn btn-ghost btn-sm" id="btn-reset-tops"><i data-icon="refresh"></i>Reset now</button>
+          <div class="spacer"></div>
+          <div class="gift-count"><img src="tiktok-logo.png" alt="" /><span id="gift-count">Loading gift list…</span></div>
+          <button class="btn btn-ghost btn-sm" id="btn-refresh-gifts" title="Download the latest gift list"><i data-icon="refresh"></i>Update gifts</button>
+        </div>
+        <div id="overlay-warning" class="alert hidden"></div>
+        <div class="overlay-grid" id="overlay-grid"></div>
+      </section>
+
+      <!-- LIBRARY -->
+      <section class="page" data-page="library">
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">Games</div>
+            <h1>Library</h1>
+          </div>
+          <div class="head-actions">
+            <div class="storage">
+              <div class="storage-label"><i data-icon="drive"></i><span id="storage-text">Storage</span></div>
+              <div class="storage-bar"><span id="storage-fill"></span></div>
+            </div>
+            <button class="btn btn-primary" id="btn-add-game"><i data-icon="plus"></i>Add game</button>
+          </div>
+        </div>
+
+        <div class="lib-toolbar">
+          <div class="search"><i data-icon="search"></i><input id="lib-filter" placeholder="Search your games…" /></div>
+          <select id="lib-sort" class="select">
+            <option value="name">Name A–Z</option>
+            <option value="recent">Recently played</option>
+            <option value="added">Recently added</option>
+            <option value="plays">Most played</option>
+          </select>
+          <div class="seg" id="lib-view">
+            <button data-v="grid" title="Grid"><i data-icon="grid"></i></button>
+            <button data-v="list" title="List"><i data-icon="list"></i></button>
+          </div>
+        </div>
+
+        <div id="lib-items" class="lib-grid"></div>
+
+        <div class="lib-empty hidden" id="lib-empty">
+          <div class="empty-icon"><i data-icon="gamepad"></i></div>
+          <h3>Your library is empty</h3>
+          <p class="muted">Add games from your PC, or paste a link (Roblox, Steam, websites).</p>
+          <button class="btn btn-primary" data-add-game><i data-icon="plus"></i>Add your first game</button>
+        </div>
+
+        <footer class="lib-foot" id="lib-foot"></footer>
+      </section>
+
+      <!-- SETTINGS -->
+      <section class="page" data-page="settings">
+        <div class="page-head"><div><div class="eyebrow">CreatorOne</div><h1>Settings</h1></div></div>
+        <div class="settings">
+          <div class="card glass set-card">
+            <h3>Account</h3>
+            <div class="acct">
+              <img id="set-avatar" alt="" />
+              <div><div id="set-name" class="strong"></div><div id="set-handle" class="muted"></div></div>
+              <button class="btn btn-ghost danger-text" id="btn-logout-2"><i data-icon="logout"></i>Log out</button>
+            </div>
+          </div>
+          <div class="card glass set-card">
+            <h3>TikTok LIVE</h3>
+            <label class="field"><span>Default @username</span>
+              <div class="at-input"><span>@</span><input id="set-username" placeholder="yourusername" spellcheck="false" /></div>
+            </label>
+            <label class="toggle"><input type="checkbox" id="set-autoconnect" /><span class="sw"></span>
+              <span>Connect automatically when CreatorOne opens</span></label>
+            <label class="field"><span>Euler Stream API key <em class="muted">(optional)</em></span>
+              <input id="set-apikey" type="password" placeholder="Only needed if you hit connection limits" />
+              <small class="muted">Free key from <a href="#" data-ext="https://www.eulerstream.com/">eulerstream.com</a> raises the TikTok connection limit.</small>
+            </label>
+            <div class="row-end"><button class="btn btn-primary" id="btn-save-settings">Save</button></div>
+          </div>
+          <div class="card glass set-card">
+            <h3>About</h3>
+            <p class="muted" id="about-text"></p>
+            <div class="upd-row">
+              <span id="upd-status" class="muted">Updates</span>
+              <button class="btn btn-ghost btn-sm" id="btn-check-update"><i data-icon="refresh"></i>Check for updates</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Game modal -->
+  <div class="modal-back hidden" id="game-modal">
+    <form class="modal glass" id="game-form">
+      <div class="modal-head">
+        <h3 id="game-modal-title">Add game</h3>
+        <button type="button" class="icon-btn" data-close><i data-icon="x"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="cover-pick" id="cover-pick" title="Choose cover art">
+          <img id="cover-preview" alt="" />
+          <div class="cover-hint"><i data-icon="image"></i><span>Add cover</span></div>
+        </div>
+        <div class="modal-fields">
+          <label class="field"><span>Game name</span><input name="name" required maxlength="80" placeholder="e.g. Fortnite" /></label>
+          <label class="field"><span>Game file or link</span>
+            <div class="input-btn">
+              <input name="target" required placeholder="Browse for the .exe, or paste a link" />
+              <button type="button" class="btn btn-ghost" id="btn-browse">Browse…</button>
+            </div>
+            <small class="muted">Links work too, e.g. <code>roblox://</code>, <code>steam://rungameid/730</code>, or a website.</small>
+          </label>
+          <label class="field"><span>Group <em class="muted">(optional)</em></span><input name="group" maxlength="40" placeholder="e.g. Stream games" list="group-list" /></label>
+          <datalist id="group-list"></datalist>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost danger-text hidden" id="btn-delete-game"><i data-icon="trash"></i>Remove</button>
+        <div class="spacer"></div>
+        <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+        <button type="submit" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="toasts" id="toasts"></div>
+  <script src="icons.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

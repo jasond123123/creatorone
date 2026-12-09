@@ -1,0 +1,67 @@
+{
+  "name": "creatorone",
+  "version": "1.2.0",
+  "description": "CreatorOne - agency hub for TikTok LIVE creators",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis portable --publish never",
+    "release": "electron-builder --win nsis --publish always"
+  },
+  "author": "CreatorOne",
+  "dependencies": {
+    "electron-updater": "^6.8.11",
+    "tiktok-live-connector": "^2.5.0",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "electron": "^45.6.2",
+    "electron-builder": "^26.18.0"
+  },
+  "productName": "CreatorOne",
+  "license": "UNLICENSED",
+  "build": {
+    "appId": "com.creatorone.app",
+    "productName": "CreatorOne",
+    "copyright": "CreatorOne",
+    "files": [
+      "main.js",
+      "preload.js",
+      "config.json",
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "signAndEditExecutable": true
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "shortcutName": "CreatorOne",
+      "artifactName": "CreatorOne-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "CreatorOne-Portable-${version}.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "jasond123123",
+        "repo": "creatorone",
+        "releaseType": "release"
+      }
+    ]
+  }
+}

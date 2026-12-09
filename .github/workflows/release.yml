@@ -1,0 +1,27 @@
+# Builds the Windows installer on GitHub and publishes it as a release
+# whenever the version in package.json goes up. No token setup needed.
+name: Build and release CreatorOne
+
+on:
+  push:
+    branches: [main, master]
+    paths: [package.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: npm ci || npm install
+      - name: Build and publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --win nsis --publish always

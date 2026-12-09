@@ -1,0 +1,38 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Coin Goal</title><link rel="stylesheet" href="overlay.css">
+<style>
+  body { padding: 20px; }
+  .goal { width: 520px; padding: 18px 22px; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+  .title { font-family: Sora; font-weight: 800; font-size: 20px; }
+  .nums { font-family: Sora; font-weight: 800; font-size: 20px; }
+  .nums span { opacity: .6; font-size: 15px; }
+  .bar { height: 22px; border-radius: 12px; background: rgba(255,255,255,.1); overflow: hidden; position: relative; }
+  .fill { height: 100%; width: 0; border-radius: 12px; transition: width .8s cubic-bezier(.2,.9,.3,1); position: relative; overflow: hidden; }
+  .fill::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); animation: shine 2.2s infinite; }
+  .pct { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 700; font-size: 12px; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+  .done .fill { background: linear-gradient(120deg, #2fe39a, #00e0c6); }
+  @keyframes shine { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+</style></head>
+<body>
+  <div class="goal panel" id="goal">
+    <div class="top"><div class="title" id="title"></div><div class="nums"><b id="cur">0</b> <span>/ <b id="max"></b></span></div></div>
+    <div class="bar"><div class="fill grad" id="fill"></div><div class="pct" id="pct">0%</div></div>
+  </div>
+<script src="overlay.js"></script>
+<script>
+  const goal = Math.max(1, CO.num('goal', 1000));
+  document.getElementById('title').textContent = CO.str('title', 'Coin Goal');
+  document.getElementById('max').textContent = CO.fmt(goal);
+  function set(coins) {
+    if (CO.preview && !coins) coins = Math.round(goal * 0.62);
+    const p = Math.min(100, (coins / goal) * 100);
+    document.getElementById('cur').textContent = CO.fmt(coins);
+    document.getElementById('fill').style.width = p + '%';
+    document.getElementById('pct').textContent = Math.floor(p) + '%';
+    document.getElementById('goal').classList.toggle('done', p >= 100);
+  }
+  CO.on('stats', (s) => set(s.coins || 0));
+  set(0);
+</script>
+</body></html>

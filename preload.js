@@ -1,0 +1,55 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+const invoke = (ch) => (...args) => ipcRenderer.invoke(ch, ...args);
+const listen = (ch) => (cb) => {
+  const fn = (_e, data) => cb(data);
+  ipcRenderer.on(ch, fn);
+  return () => ipcRenderer.removeListener(ch, fn);
+};
+
+contextBridge.exposeInMainWorld('c1', {
+  win: {
+    minimize: invoke('win:minimize'),
+    toggleMaximize: invoke('win:toggleMaximize'),
+    close: invoke('win:close'),
+    isMaximized: invoke('win:isMaximized'),
+    onMaximized: listen('win:maximized'),
+  },
+  update: { get: invoke('update:get'), check: invoke('update:check'), install: invoke('update:install'), onStatus: listen('update:status') },
+  gifts: { info: invoke('gifts:info'), refresh: invoke('gifts:refresh') },
+  app: {
+    info: invoke('app:info'),
+    openExternal: invoke('app:openExternal'),
+    copy: invoke('app:copy'),
+    storage: invoke('app:storage'),
+  },
+  auth: {
+    get: invoke('auth:get'),
+    login: invoke('auth:login'),
+    cancel: invoke('auth:cancel'),
+    logout: invoke('auth:logout'),
+  },
+  settings: { get: invoke('settings:get'), set: invoke('settings:set') },
+  tiktok: {
+    connect: invoke('tiktok:connect'),
+    disconnect: invoke('tiktok:disconnect'),
+    snapshot: invoke('tiktok:snapshot'),
+    simulate: invoke('tiktok:simulate'),
+    reset: invoke('tiktok:reset'),
+    resetTops: invoke('tiktok:resetTops'),
+    onTops: listen('tiktok:tops'),
+    onStatus: listen('tiktok:status'),
+    onStats: listen('tiktok:stats'),
+    onEvent: listen('tiktok:event'),
+    onLeaderboard: listen('tiktok:leaderboard'),
+  },
+  library: {
+    list: invoke('library:list'),
+    save: invoke('library:save'),
+    remove: invoke('library:remove'),
+    launch: invoke('library:launch'),
+    reveal: invoke('library:reveal'),
+    pickGame: invoke('dialog:pickGame'),
+    pickImage: invoke('dialog:pickImage'),
+  },
+});

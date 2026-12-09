@@ -1,0 +1,57 @@
+// Shared overlay client: connects to CreatorOne and receives live data.
+(function () {
+  const params = new URLSearchParams(location.search);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = (n) => {
+    n = Number(n) || 0;
+    if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
+    if (n >= 1e4) return (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K';
+    return n.toLocaleString();
+  };
+  const hue = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+  const initials = (s) => String(s || '?').replace(/[^\p{L}\p{N} ]/gu, '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+  const avatar = (u, cls = 'av') => {
+    const h = hue(u?.name || '');
+    const fb = `<div class="${cls}" style="background:linear-gradient(135deg,hsl(${h} 70% 55%),hsl(${(h + 50) % 360} 70% 45%))">${esc(initials(u?.name))}</div>`;
+    return u?.avatar ? `<img class="${cls}" src="${esc(u.avatar)}" referrerpolicy="no-referrer" alt="" data-fb="${esc(initials(u.name))}">` : fb;
+  };
+  document.addEventListener('error', (e) => {
+    const img = e.target;
+    if (img instanceof HTMLImageElement && img.dataset.fb) {
+      const d = document.createElement('div'); d.className = img.className; d.textContent = img.dataset.fb;
+      d.style.background = 'linear-gradient(135deg,#7c5cff,#00e0c6)'; img.replaceWith(d);
+    }
+  }, true);
+
+  const handlers = {};
+  function on(type, fn) { (handlers[type] = handlers[type] || []).push(fn); }
+  function emit(type, data) { (handlers[type] || []).forEach((fn) => fn(data)); }
+
+  function connect() {
+    const ws = new WebSocket(`ws://${location.host}/ws`);
+    ws.onmessage = (m) => {
+      let msg; try { msg = JSON.parse(m.data); } catch { return; }
+      if (msg.type === 'snapshot') { emit('stats', msg.stats); emit('leaderboard', msg.leaderboard); emit('tops', msg.tops || {}); }
+      if (msg.type === 'tops') emit('tops', msg.tops || {});
+      if (msg.type === 'stats') emit('stats', msg.stats);
+      if (msg.type === 'leaderboard') emit('leaderboard', msg.leaderboard);
+      if (msg.type === 'event') emit(msg.event.type, msg.event);
+    };
+    ws.onclose = () => setTimeout(connect, 1500);
+  }
+  connect();
+
+  const SAMPLE_USERS = ['luna.vibes', 'jaxon_88', 'mia.creates', 'kobe.aus', 'zara_xo'].map((n) => ({ id: n, name: n, avatar: '' }));
+
+  let giftsPromise = null;
+  const loadGifts = () => (giftsPromise = giftsPromise || fetch('/gifts.json').then((r) => r.json()).then((d) => d.gifts || []).catch(() => []));
+
+  window.CO = {
+    loadGifts,
+    params, esc, fmt, avatar, on,
+    preview: params.get('preview') === '1',
+    SAMPLE_USERS,
+    num: (k, d) => { const v = Number(params.get(k)); return Number.isFinite(v) && params.has(k) ? v : d; },
+    str: (k, d) => params.get(k) || d,
+  };
+})();

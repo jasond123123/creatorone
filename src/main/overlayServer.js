@@ -1,0 +1,51 @@
+// Local web server for stream overlays (add the URLs as a Link/Browser source in TikTok LIVE Studio or OBS).
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { WebSocketServer } = require('ws');
+
+const DIR = path.join(__dirname, '..', 'overlays');
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2' };
+
+function start({ port, session, getExtra, getGifts }) {
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url, 'http://127.0.0.1');
+    if (url.pathname === '/gifts.json') {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      return res.end(JSON.stringify(getGifts ? getGifts() : { gifts: [] }));
+    }
+    let p = url.pathname.replace(/^\/+/, '') || 'index.html';
+    if (p.startsWith('overlay/')) p = p.slice(8);
+    if (!path.extname(p)) p += '.html';
+    const full = path.normalize(path.join(DIR, p));
+    if (!full.startsWith(DIR)) { res.writeHead(403); return res.end(); }
+    fs.readFile(full, (err, data) => {
+      if (err) { res.writeHead(404); return res.end('Not found'); }
+      res.writeHead(200, { 'Content-Type': TYPES[path.extname(full)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+      res.end(data);
+    });
+  });
+
+  const wss = new WebSocketServer({ server, path: '/ws' });
+  const send = (ws, msg) => { try { ws.send(JSON.stringify(msg)); } catch {} };
+  const broadcast = (msg) => { for (const ws of wss.clients) send(ws, msg); };
+
+  wss.on('connection', (ws) => {
+    send(ws, { type: 'snapshot', stats: session.snapshot(), leaderboard: session.leaderboard(), tops: session.tops, ...(getExtra ? getExtra() : {}) });
+  });
+
+  session.on('event', (e) => broadcast({ type: 'event', event: e }));
+  session.on('stats', (s) => broadcast({ type: 'stats', stats: s }));
+  session.on('leaderboard', (l) => broadcast({ type: 'leaderboard', leaderboard: l }));
+  session.on('tops', (t) => broadcast({ type: 'tops', tops: t }));
+
+  return new Promise((resolve) => {
+    server.on('error', (e) => {
+      console.error('Overlay server error:', e.message);
+      resolve({ ok: false, error: e.message, broadcast });
+    });
+    server.listen(port, '127.0.0.1', () => resolve({ ok: true, port, broadcast }));
+  });
+}
+
+module.exports = { start };

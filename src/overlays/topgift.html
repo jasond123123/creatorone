@@ -1,0 +1,48 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Top Gift</title><link rel="stylesheet" href="overlay.css"><link rel="stylesheet" href="top.css"></head>
+<body>
+  <div class="top" id="top">
+    <div class="label" id="label">Top Gift</div>
+    <div class="art" id="art"></div>
+    <div class="name" id="name">Username</div>
+    <div class="value" id="value">0 coins</div>
+  </div>
+<script src="overlay.js"></script>
+<script>
+  document.getElementById('label').textContent = CO.str('title', 'Top Gift');
+  let lastKey = '';
+  let previewGift = null;
+
+  function render(t) {
+    const art = document.getElementById('art');
+    const name = document.getElementById('name');
+    const value = document.getElementById('value');
+    if (!t) {
+      const g = previewGift;
+      art.innerHTML = g ? `<img src="${CO.esc(g.image)}" referrerpolicy="no-referrer" alt="">` : '<div class="none">🎁</div>';
+      name.textContent = 'Username';
+      value.textContent = (CO.preview && g ? CO.fmt(g.coins) : '0') + ' coins';
+      return;
+    }
+    const key = t.user.id + '|' + t.coins + '|' + t.gift.name;
+    art.innerHTML = t.gift.image ? `<img src="${CO.esc(t.gift.image)}" referrerpolicy="no-referrer" alt="">` : '<div class="none">🎁</div>';
+    name.textContent = t.user.name;
+    value.textContent = CO.fmt(t.coins) + ' coins';
+    if (key !== lastKey) {
+      lastKey = key;
+      const el = document.getElementById('top');
+      el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+    }
+  }
+
+  let current = null;
+  CO.on('tops', (tops) => { current = tops.gift || null; render(current); });
+  // Placeholder art from the gift catalogue (a big gift) until someone sends one.
+  CO.loadGifts().then((gifts) => {
+    const big = gifts.filter((g) => g.coins >= 1000 && g.coins <= 50000);
+    previewGift = big.find((g) => /universe|lion|jet|plane/i.test(g.name)) || big[0] || null;
+    if (!current) render(null);
+  });
+  render(null);
+</script>
+</body></html>
