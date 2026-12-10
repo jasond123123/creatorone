@@ -168,12 +168,13 @@
   function trigList(q) {
     q = q.toLowerCase();
     const base = BASE_TRIGGERS.filter((b) => !q || b.name.toLowerCase().includes(q)).map((b) => `<button data-t="${b.type}"><span class="em">${b.em}</span><span>${b.name}</span></button>`);
-    const gifts = (giftList.length ? giftList : FALLBACK_GIFTS).filter((g) => !q || g.name.toLowerCase().includes(q)).slice(0, 120)
-      .map((g) => `<button data-t="gift" data-g="${esc(g.name)}" data-c="${g.coins}">${g.image ? `<img src="${esc(g.image)}" referrerpolicy="no-referrer">` : '<span class="em">🎁</span>'}<span>${esc(g.name)} <small>${icon('coin', 12)}${fmt(g.coins)}</small></span></button>`);
+    const gifts = (giftList.length ? giftList : FALLBACK_GIFTS).filter((g) => !q || g.name.toLowerCase().includes(q)).sort((x, y) => x.coins - y.coins || x.name.localeCompare(y.name))
+      .map((g) => `<button data-t="gift" data-g="${esc(g.name)}" data-c="${g.coins}">${g.image ? `<img src="${esc(g.image)}" loading="lazy" referrerpolicy="no-referrer">` : '<span class="em">🎁</span>'}<span>${esc(g.name)} <small>${icon('coin', 12)}${fmt(g.coins)}</small></span></button>`);
     trigPop.querySelector('.list').innerHTML = [...base, ...gifts].join('') || '<div class="muted tiny" style="padding:10px">Nothing found</div>';
   }
-  function openTrig(btn, id) {
+  async function openTrig(btn, id) {
     trigFor = id;
+    if (giftList.length < 50) { try { const l = await c1.gifts.list(); if (l?.length) giftList = l; } catch {} }
     const r = btn.getBoundingClientRect();
     trigPop.style.left = r.left + 'px'; trigPop.style.width = Math.max(300, r.width) + 'px';
     const below = innerHeight - r.bottom > 360;
