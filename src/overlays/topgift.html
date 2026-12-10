@@ -41,7 +41,7 @@
   // Placeholder art from the gift catalogue (a big gift) until someone sends one.
   CO.loadGifts().then((gifts) => {
     const big = gifts.filter((g) => g.coins >= 1000 && g.coins <= 50000);
-    previewGift = big.find((g) => /universe|lion|jet|plane/i.test(g.name)) || big[0] || null;
+    previewGift = gifts.find((g) => /^flying jets?$/i.test(g.name.trim())) || gifts.find((g) => /flying jet/i.test(g.name)) || big.find((g) => /universe|lion/i.test(g.name)) || big[0] || null;
     if (!current) render(null);
   });
   render(null);
