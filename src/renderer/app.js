@@ -1415,7 +1415,7 @@ $('#tut-detail').addEventListener('click', (e) => {
 
 /* ================= LIVE games (placeholders for now) ================= */
 const LIVE_GAMES = [
-  { id: 'drink-ocean', name: 'Drink the Ocean', emoji: '\u{1F30A}', extra: '\u{1F964}', c1: '#0b6bd3', c2: '#00d4ff', ready: true,
+  { id: 'drink-ocean', name: 'Drink the Ocean', emoji: '\u{1F30A}', extra: '\u{1F964}', c1: '#0b6bd3', c2: '#00d4ff', ready: false, // set back to true when the game is finished
     desc: 'Drink a whole lagoon dry with a straw. Your chat pours the water back in, fills your bladder, locks the porta-potties and resets the level.' },
   { id: 'clear-snow', name: 'Clear the Snow', emoji: '\u2744\uFE0F', extra: '\u26C4', c1: '#5b7cff', c2: '#c9e6ff',
     desc: 'Shovel away the snow until the screen is clear.' },
