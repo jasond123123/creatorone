@@ -66,6 +66,7 @@ async function boot() {
   hydrateIcons();
   state.info = await c1.app.info();
   state.settings = await c1.settings.get();
+  setTimeout(() => window.soundsReady?.(), 0);
   $('#app-ver').textContent = 'v' + state.info.version;
   $('#about-text').textContent = `CreatorOne v${state.info.version}`;
   if (!state.info.discordConfigured) {
@@ -167,6 +168,7 @@ function go(page) {
   $('#user-chip').classList.remove('open');
   if (page === 'library') refreshStorage();
   if (page === 'tutorials') showTutList();
+  if (page === 'sounds') window.soundsReady?.(true);
 }
 document.addEventListener('click', (e) => {
   const nav = e.target.closest('[data-nav]');

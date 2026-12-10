@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; img-src 'self' data: file: https:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; frame-src http://127.0.0.1:*; connect-src 'self' ws://127.0.0.1:*" />
+        content="default-src 'self'; img-src 'self' data: file: https:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; frame-src http://127.0.0.1:*; connect-src 'self' ws://127.0.0.1:*; media-src 'self' file: https: data:" />
   <title>CreatorOne</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -90,6 +90,7 @@
       <button class="rail-btn" data-nav="live"><i data-icon="radio"></i><span>LIVE</span></button>
       <button class="rail-btn" data-nav="overlays"><i data-icon="layers"></i><span>Overlays</span></button>
       <button class="rail-btn" data-nav="library"><i data-icon="gamepad"></i><span>Library</span><em id="lib-count" class="rail-badge hidden">0</em></button>
+      <button class="rail-btn" data-nav="sounds"><i data-icon="volume"></i><span>Sounds</span></button>
       <button class="rail-btn" data-nav="tutorials"><i data-icon="book"></i><span>Tutorials</span></button>
       <div class="rail-spacer"></div>
       <button class="rail-btn" data-nav="settings"><i data-icon="settings"></i><span>Settings</span></button>
@@ -310,6 +311,35 @@
         </div>
       </section>
 
+      <!-- SOUND ALERTS -->
+      <section class="page" data-page="sounds">
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">LIVE</div>
+            <h1>Sound Alerts</h1>
+            <p class="muted">Play a sound when you get gifts, follows or shares. Pick sounds from myinstants.com. If several sounds share a trigger, one is picked at random. Give a sound a key shortcut to play it by pressing that key, even while you're in TikTok LIVE Studio.</p>
+          </div>
+        </div>
+        <div class="card glass snd-card">
+          <div class="snd-bar">
+            <button class="btn btn-primary" id="snd-add"><i data-icon="plus"></i>Create Sound Alert</button>
+            <label class="toggle"><input type="checkbox" id="snd-on" /><span class="sw"></span><span>Sounds enabled</span></label>
+            <div class="spacer"></div>
+            <div class="search"><i data-icon="search"></i><input id="snd-filter" placeholder="Search…" /></div>
+          </div>
+          <div class="snd-table">
+            <div class="snd-row snd-headrow"><span></span><span>On</span><span>Trigger</span><span>Sound</span><span>Key shortcut</span><span>Volume</span></div>
+            <div id="snd-rows"></div>
+          </div>
+        </div>
+        <div class="card glass snd-settings">
+          <h3>Settings</h3>
+          <label class="toggle"><input type="checkbox" id="snd-sim" /><span class="sw"></span><span>Play sounds at the same time</span></label>
+          <label class="snd-q">Max. queue length<input id="snd-queue" type="number" min="1" max="50" /></label>
+          <p class="muted tiny">When sounds don't play at the same time, they wait in a queue. Extra sounds beyond this are skipped.</p>
+        </div>
+      </section>
+
       <!-- TUTORIALS -->
       <section class="page" data-page="tutorials">
         <div id="tut-list">
@@ -477,5 +507,6 @@
   <script src="icons.js"></script>
   <script src="tutorials.js"></script>
   <script src="app.js"></script>
+  <script src="sounds.js"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, dialog, clipboard, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, clipboard, nativeImage, globalShortcut } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -31,7 +31,7 @@ let overlay = { ok: false };
 const session = new TikTokSession();
 session.giftLookup = (name, coins) => gifts.find(name, coins);
 
-const defaultSettings = { hideIdentity: false, tiktokUsername: '', eulerApiKey: '', autoConnect: false, resetTopsOnNewStream: true, overlayPrefs: {}, overlayLinks: {}, gamePrefs: {}, libraryView: 'grid', librarySort: 'name' };
+const defaultSettings = { hideIdentity: false, tiktokUsername: '', eulerApiKey: '', autoConnect: false, resetTopsOnNewStream: true, overlayPrefs: {}, overlayLinks: {}, gamePrefs: {}, soundAlerts: null, libraryView: 'grid', librarySort: 'name' };
 const getSettings = () => ({ ...defaultSettings, ...store.readJson('settings.json', {}) });
 
 function send(channel, payload) {
@@ -161,6 +161,13 @@ ipcMain.handle('update:check', () => updater.check());
 ipcMain.handle('update:install', () => updater.install());
 
 /* ---------------- Gift catalogue ---------------- */
+// ---- Sound Alerts ----
+let soundsMod = null;
+const sounds = () => (soundsMod = soundsMod || require('./src/main/sounds').create({ dir: require('path').join(app.getPath('userData'), 'sounds'), onKey: (id) => send('sounds:key', id) }));
+ipcMain.handle('sounds:search', (_e, q, page) => sounds().search(q, page));
+ipcMain.handle('sounds:download', (_e, url, name) => sounds().download(url, name));
+ipcMain.handle('sounds:shortcuts', (_e, list) => sounds().setShortcuts(list));
+app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch {} });
 ipcMain.handle('gifts:list', () => gifts.get().gifts.map((g) => ({ name: g.name, coins: g.coins, image: g.image })));
 ipcMain.handle('gifts:info', () => ({ count: gifts.count(), fetchedAt: gifts.get().fetchedAt }));
 ipcMain.handle('gifts:refresh', async () => { await gifts.refresh(true); return { count: gifts.count(), fetchedAt: gifts.get().fetchedAt }; });
