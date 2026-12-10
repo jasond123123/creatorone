@@ -17,6 +17,17 @@ function userOf(u = {}) {
   };
 }
 
+// The creator's own profile from TikTok's room info (name, @, picture, total followers)
+function ownerOf(o = {}) {
+  const fc = o.follow_info?.follower_count ?? o.followInfo?.followerCount ?? o.follower_count ?? o.followerCount;
+  return {
+    name: o.nickname || o.display_id || o.displayId || '',
+    handle: o.display_id || o.displayId || o.unique_id || o.uniqueId || '',
+    avatar: img(o.avatar_thumb) || img(o.avatarThumb) || img(o.avatar_medium) || img(o.avatarMedium) || '',
+    followers: fc != null && !isNaN(Number(fc)) ? Number(fc) : null,
+  };
+}
+
 function describe(err) {
   const t = `${err?.name || ''} ${err?.message || err || ''}`.trim();
   if (/DEVICE_BLOCKED|DeviceBlocked/i.test(t)) return 'TikTok blocked this device for a moment';
@@ -77,7 +88,8 @@ class TikTokSession extends EventEmitter {
   }
 
   snapshot() {
-    return { status: this.status, username: this.username, ...this.stats };
+    const o = this.owner || null;
+    return { status: this.status, username: this.username, ...this.stats, owner: o ? { name: o.name, handle: o.handle || this.username, avatar: o.avatar } : (this.username ? { name: this.username, handle: this.username, avatar: '' } : null), followers: o && o.followers != null ? o.followers + this.stats.follows : null };
   }
 
   leaderboard(limit = 10) {
@@ -95,6 +107,7 @@ class TikTokSession extends EventEmitter {
     if (!username) throw new Error('Enter a TikTok @username first.');
     await this.disconnect();
     this.username = username;
+    this.owner = null;
     this.reset({ tops: resetTops });
     this.setStatus('connecting');
     const myTry = (this.attempt = (this.attempt || 0) + 1);
@@ -193,7 +206,8 @@ class TikTokSession extends EventEmitter {
       const ri = await pt.fetchRoomInfo(roomId, 8000);
       const r = ri?.data || ri || {};
       title = r.title || '';
-      avatar = img(r.owner?.avatar_thumb) || img(r.owner?.avatarThumb) || '';
+      this.owner = ownerOf(r.owner || {});
+      avatar = this.owner.avatar;
     } catch {}
     return { title, avatar };
   }
@@ -222,6 +236,7 @@ class TikTokSession extends EventEmitter {
     const state = await conn.connect();
     const info = state?.roomInfo || conn.roomInfo || {};
     const owner = info.owner || info.data?.owner || {};
+    this.owner = ownerOf(owner);
     return { title: info.title || info.data?.title || '', avatar: img(owner.avatar_thumb) || img(owner.avatarThumb) || '' };
   }
 

@@ -368,6 +368,7 @@ const OVERLAYS = [
     defaults: { goal: 10000, title: 'LIKE GOAL' }, opts: [] },
   { id: 'goal', key: 'coingoal', kind: 'goal', metric: 'coins', name: 'Coin Goal', icon: 'coin', desc: 'Progress towards a coin target for this LIVE.',
     defaults: { goal: 1000, title: 'COIN GOAL' }, opts: [] },
+  { id: 'followers', key: 'followers', kind: 'followers', name: 'Follower Count', icon: 'users', desc: 'Your total TikTok followers, live, with a follower goal.', opts: [] },
 ];
 const ovLocalBase = () => `http://127.0.0.1:${state.info.overlayPort}/overlay/`;
 const ovBase = () => state.info.overlayBaseUrl || ovLocalBase();
@@ -449,6 +450,150 @@ function refreshGoalCard(card, o, reloadPreview = true) {
   card.querySelector('.style-label').textContent = `Style ${goalPrefs(o).style}/${GOAL_STYLES}`;
   if (reloadPreview) { clearTimeout(card._t); card._t = setTimeout(() => { card.querySelector('iframe').src = withPreview(goalUrl(o, true)); }, 300); }
 }
+
+/* ---- Follower Count ---- */
+const FOL_STYLES = 4;
+const FOL_CUSTOM = { font: 'Exo 2', size: 50, lh: 50, ls: 50, variation: 'simple', color: '#dedede', showLabel: true, showProfile: true, showBar: true, confetti: true };
+function folPrefs(o) {
+  const p = (state.settings.overlayPrefs || {})[o.key] || {};
+  return { label: 'Followers', milestone: 'goal', goal: 10, when: 'increase', style: 1, ...p, custom: { ...FOL_CUSTOM, ...(p.custom || {}) } };
+}
+function folUrl(o, local = false) {
+  const p = folPrefs(o), c = p.custom, d = FOL_CUSTOM;
+  const q = new URLSearchParams({ label: p.label, goal: p.goal });
+  if (p.milestone === 'none') q.set('milestone', 'none');
+  if (p.when === 'stay') q.set('when', 'stay');
+  if (p.style !== 1) q.set('style', p.style);
+  for (const k of ['font', 'size', 'lh', 'ls', 'variation', 'color']) if (String(c[k]) !== String(d[k])) q.set(k, c[k]);
+  for (const k of ['showLabel', 'showProfile', 'showBar', 'confetti']) if (!c[k]) q.set(k, '0');
+  if (!local) q.set('k', ovKey(o));
+  if (!local && state.info.overlayBaseUrl && Number(state.info.overlayPort) !== 21213) q.set('port', state.info.overlayPort);
+  return (local ? ovLocalBase() : ovBase()) + 'followers?' + q.toString();
+}
+function folCardHtml(o) {
+  const p = folPrefs(o);
+  return `
+    <div class="card glass ov-card goal-card" data-ov="${o.key}" data-kind="followers">
+      <div class="ov-prev">
+        <iframe src="${withPreview(folUrl(o, true))}" tabindex="-1"></iframe>
+        <button class="style-nav prev" data-style="-1" title="Previous style">${icon('chev')}</button>
+        <button class="style-nav next" data-style="1" title="Next style">${icon('chev')}</button>
+        <div class="style-label">Style ${p.style}/${FOL_STYLES}</div>
+      </div>
+      <div class="ov-body">
+        <div class="ov-title"><i>${icon(o.icon)}</i><div><h3>${o.name}</h3><div class="muted tiny">${o.desc}</div></div></div>
+        <div class="ov-opts goal-opts">
+          <label>Followers name<input data-f="label" value="${esc(p.label)}"></label>
+          <label>Milestone<select class="select" data-f="milestone">
+            <option value="goal" ${p.milestone !== 'none' ? 'selected' : ''}>When I reach a follower goal</option>
+            <option value="none" ${p.milestone === 'none' ? 'selected' : ''}>No goal, just the count</option></select></label>
+          <label class="${p.milestone === 'none' ? 'hidden' : ''}" data-fgoal>Goal<input data-f="goal" value="${esc(p.goal)}" inputmode="numeric"></label>
+          <label class="${p.milestone === 'none' ? 'hidden' : ''}" data-fgoal>Action on reaching<select class="select" data-f="when">
+            <option value="increase" ${p.when !== 'stay' ? 'selected' : ''}>Raise the goal again</option>
+            <option value="stay" ${p.when === 'stay' ? 'selected' : ''}>Stay at the goal</option></select></label>
+        </div>
+        <div class="url-row">
+          <input readonly data-url value="${folUrl(o)}">
+          <button class="icon-btn" data-copy title="Copy link">${icon('copy')}</button>
+          <button class="icon-btn" data-open title="Open in browser">${icon('external')}</button>
+        </div>
+        <div class="ov-actions">
+          <button class="btn btn-ghost btn-sm" data-f-test>${icon('play')}Test</button>
+          <button class="btn btn-ghost btn-sm" data-f-custom>${icon('settings')}Customize</button>
+        </div>
+      </div>
+    </div>`;
+}
+function saveFolPrefs(o, p) {
+  state.settings.overlayPrefs = { ...(state.settings.overlayPrefs || {}), [o.key]: p };
+  clearTimeout(prefsTimer);
+  prefsTimer = setTimeout(() => c1.settings.set({ overlayPrefs: state.settings.overlayPrefs }), 400);
+  syncLinks();
+}
+function refreshFolCard(card, o) {
+  card.querySelector('[data-url]').value = folUrl(o);
+  card.querySelector('.style-label').textContent = `Style ${folPrefs(o).style}/${FOL_STYLES}`;
+  clearTimeout(card._t); card._t = setTimeout(() => { card.querySelector('iframe').src = withPreview(folUrl(o, true)); }, 300);
+}
+function onFolInput(e) {
+  const card = e.target.closest('[data-kind=followers]');
+  if (!card || !e.target.matches('[data-f]')) return false;
+  const o = OVERLAYS.find((x) => x.key === card.dataset.ov), p = folPrefs(o), k = e.target.dataset.f;
+  let v = e.target.value;
+  if (k === 'goal') v = Math.max(1, Number(String(v).replace(/\D/g, '')) || 1);
+  p[k] = v;
+  if (k === 'milestone') card.querySelectorAll('[data-fgoal]').forEach((x) => x.classList.toggle('hidden', v === 'none'));
+  saveFolPrefs(o, p); refreshFolCard(card, o);
+  return true;
+}
+function folTest() { for (let i = 0; i < 3; i++) setTimeout(() => c1.tiktok.simulate('follow'), i * 250); }
+/* Follower Count: Customize window */
+const folModal = document.createElement('div');
+folModal.className = 'modal-back hidden';
+folModal.innerHTML = `<form class="modal glass cust-modal" autocomplete="off">
+  <div class="modal-head"><h3>Follower Count settings</h3><button type="button" class="icon-btn" data-fol-cancel>${icon('x')}</button></div>
+  <div class="cust-body">
+    <div class="cust-prev"><iframe tabindex="-1"></iframe></div>
+    <div class="cust-fields">
+      <div class="cust-group">
+        <div class="cust-h">Text</div>
+        <label class="crow"><span>Font</span><select class="select" name="font">
+          ${['Exo 2', 'Sora', 'Inter', 'Luckiest Guy', 'Arial', 'Impact', 'Segoe UI', 'Verdana', 'Trebuchet MS', 'Georgia', 'Comic Sans MS', 'Courier New'].map((f) => `<option>${f}</option>`).join('')}</select></label>
+        <label class="crow"><span>Font size</span><input type="range" name="size" min="10" max="100"><output data-show="size"></output></label>
+        <label class="crow"><span>Line spacing</span><input type="range" name="lh" min="10" max="100"><output data-show="lh"></output></label>
+        <label class="crow"><span>Letter spacing</span><input type="range" name="ls" min="0" max="100"><output data-show="ls"></output></label>
+        <label class="crow"><span>Variation</span><select class="select" name="variation">
+          <option value="simple">Simple</option><option value="outline">Outline</option><option value="shadow">Shadow</option><option value="glow">Glow</option><option value="tiktok">TikTok</option></select></label>
+        <label class="crow"><span>Font colour</span><input type="color" name="color"></label>
+      </div>
+      <div class="cust-group">
+        <div class="cust-h">Show</div>
+        <label class="toggle"><input type="checkbox" name="showLabel" /><span class="sw"></span><span>"Followers" text</span></label>
+        <label class="toggle"><input type="checkbox" name="showProfile" /><span class="sw"></span><span>Name and profile picture</span></label>
+        <label class="toggle"><input type="checkbox" name="showBar" /><span class="sw"></span><span>Progress bar</span></label>
+        <label class="toggle"><input type="checkbox" name="confetti" /><span class="sw"></span><span>Confetti when the goal is reached</span></label>
+      </div>
+    </div>
+  </div>
+  <div class="modal-foot">
+    <button type="button" class="btn btn-ghost btn-sm" data-fol-reset>${icon('refresh')}Reset to default</button>
+    <div class="spacer"></div>
+    <button type="button" class="btn btn-ghost" data-fol-test>${icon('play')}Test</button>
+    <button type="button" class="btn btn-ghost" data-fol-cancel>Cancel</button>
+    <button type="submit" class="btn btn-primary">OK</button>
+  </div>
+</form>`;
+document.body.appendChild(folModal);
+const folForm = folModal.querySelector('form');
+let folTarget = null;
+function folFill(c) {
+  for (const [k, v] of Object.entries(c)) { const f = folForm.elements[k]; if (!f) continue; if (f.type === 'checkbox') f.checked = !!v; else f.value = v; }
+  folForm.querySelectorAll('[data-show]').forEach((x) => { x.textContent = folForm.elements[x.dataset.show].value; });
+}
+function folApply() {
+  if (!folTarget) return;
+  const { o, card } = folTarget, p = folPrefs(o), c = {};
+  for (const k of Object.keys(FOL_CUSTOM)) { const f = folForm.elements[k]; c[k] = f.type === 'checkbox' ? f.checked : f.type === 'range' ? Number(f.value) : f.value; }
+  p.custom = c; saveFolPrefs(o, p); refreshFolCard(card, o);
+  folModal.querySelector('iframe').src = withPreview(folUrl(o, true));
+}
+function openFolCustomize(o, card) {
+  folTarget = { o, card, before: JSON.stringify(folPrefs(o)) };
+  folFill(folPrefs(o).custom);
+  folModal.querySelector('iframe').src = withPreview(folUrl(o, true));
+  folModal.classList.remove('hidden');
+}
+folForm.addEventListener('input', () => { folForm.querySelectorAll('[data-show]').forEach((x) => { x.textContent = folForm.elements[x.dataset.show].value; }); clearTimeout(folForm._t); folForm._t = setTimeout(folApply, 150); });
+folForm.addEventListener('submit', (e) => { e.preventDefault(); folApply(); folModal.classList.add('hidden'); toast('Overlay style saved'); });
+folModal.addEventListener('click', (e) => {
+  if (e.target.closest('[data-fol-reset]')) { folFill(FOL_CUSTOM); folApply(); }
+  if (e.target.closest('[data-fol-test]') && folTarget) { folTest(); folModal.querySelector('iframe').src = folUrl(folTarget.o, true); }
+  if (e.target.closest('[data-fol-cancel]')) {
+    if (folTarget) { const { o, card, before } = folTarget; saveFolPrefs(o, JSON.parse(before)); refreshFolCard(card, o); }
+    folModal.classList.add('hidden');
+  }
+});
+folModal.addEventListener('mousedown', (e) => { if (e.target === folModal) { folApply(); folModal.classList.add('hidden'); } });
 
 /* ---- Gift counters ---- */
 let giftList = [];
@@ -614,6 +759,7 @@ function onCounterInput(e) {
 function ovUrl(o, card, local = false) {
   if (o.kind === 'goal') return goalUrl(o, local);
   if (o.kind === 'counter') return counterUrl(o, local);
+  if (o.kind === 'followers') return folUrl(o, local);
   const q = new URLSearchParams(o.fixed || {});
   const vals = simpleOpts(o);
   for (const opt of o.opts) {
@@ -656,7 +802,7 @@ function renderOverlays() {
     warn.textContent = `Overlays couldn't start: port ${state.info.overlayPort} is in use by another app. Close it and restart CreatorOne.`;
     warn.classList.remove('hidden');
   }
-  $('#overlay-grid').innerHTML = OVERLAYS.map((o) => o.kind === 'goal' ? goalCardHtml(o) : o.kind === 'counter' ? counterCardHtml(o) : `
+  $('#overlay-grid').innerHTML = OVERLAYS.map((o) => o.kind === 'goal' ? goalCardHtml(o) : o.kind === 'counter' ? counterCardHtml(o) : o.kind === 'followers' ? folCardHtml(o) : `
     <div class="card glass ov-card ${o.tall ? 'tall' : ''}" data-ov="${o.key || o.id}">
       <div class="ov-prev"><iframe src="${withPreview(ovUrl(o, null, true))}" tabindex="-1"></iframe></div>
       <div class="ov-body">
@@ -695,9 +841,10 @@ function onGoalInput(e) {
   refreshGoalCard(card, o);
   return true;
 }
-$('#overlay-grid').addEventListener('change', (e) => { if (e.target.matches('select[data-g]')) onGoalInput(e); if (e.target.matches('select[data-c]')) onCounterInput(e); });
+$('#overlay-grid').addEventListener('change', (e) => { if (e.target.matches('select[data-f]')) onFolInput(e); if (e.target.matches('select[data-g]')) onGoalInput(e); if (e.target.matches('select[data-c]')) onCounterInput(e); });
 $('#overlay-grid').addEventListener('input', (e) => {
   if (onGoalInput(e)) return;
+  if (e.target.matches('input[data-f]') && onFolInput(e)) return;
   if (e.target.matches('input[data-c]') && onCounterInput(e)) return;
   const card = e.target.closest('[data-ov]');
   if (!card || !e.target.matches('[data-opt]')) return;
@@ -721,6 +868,13 @@ $('#overlay-grid').addEventListener('click', async (e) => {
     const p = counterPrefs(o);
     if (e.target.closest('[data-c-test]')) { c1.tiktok.simulate('gift', p.gift, p.coins); card.querySelector('iframe').src = counterUrl(o, true); return; }
     if (e.target.closest('[data-c-reset]')) { await c1.tiktok.resetGiftCount(p.gift); toast(`${p.gift} count reset to 0`); return; }
+  }
+  if (card.dataset.kind === 'followers') {
+    const o = OVERLAYS.find((x) => x.key === card.dataset.ov);
+    const nav = e.target.closest('[data-style]');
+    if (nav) { const p = folPrefs(o); p.style = ((p.style - 1 + Number(nav.dataset.style) + FOL_STYLES) % FOL_STYLES) + 1; saveFolPrefs(o, p); refreshFolCard(card, o); return; }
+    if (e.target.closest('[data-f-test]')) { folTest(); card.querySelector('iframe').src = folUrl(o, true); return; }
+    if (e.target.closest('[data-f-custom]')) { openFolCustomize(o, card); return; }
   }
   if (card.dataset.kind === 'goal') {
     const o = OVERLAYS.find((x) => x.key === card.dataset.ov);
