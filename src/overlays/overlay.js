@@ -1,6 +1,8 @@
 // Shared overlay client: connects to CreatorOne and receives live data.
 (function () {
   const params = new URLSearchParams(location.search);
+  // Size: draws the overlay bigger/smaller itself, so text stays sharp (shrinking it in LIVE Studio makes it pixelated)
+  { const z = Number(params.get('zoom')); if (z > 0) document.documentElement.style.setProperty('--zoom', String(Math.max(0.1, Math.min(4, z / 100)))); }
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = (n) => {
     n = Number(n) || 0;
