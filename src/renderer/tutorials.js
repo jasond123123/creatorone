@@ -82,14 +82,15 @@ window.TUTORIALS = [
   {
     id: 'drink-ocean', cat: 'Games', icon: 'gamepad', mins: 3, go: 'library',
     title: 'Play Drink the Ocean on your LIVE',
-    desc: 'Walk the island, drink the ocean through a straw, and don’t forget to pee.',
+    desc: 'Walk the island, drink the ocean through a straw, collect treasure and don’t forget to pee.',
     steps: [
       { t: 'Open the game', d: 'Go to Library → LIVE games and press Play on Drink the Ocean. It opens fullscreen (press F11 to switch to a window).' },
       { t: 'Add it to TikTok LIVE Studio', d: 'Add Source → Window Capture → pick "CreatorOne - Drink the Ocean".' },
       { t: 'Move and look', d: 'Click to play. W A S D to walk, mouse to look, Shift to run, Space to jump. Esc opens the menu.' },
       { t: 'Drink!', d: 'Walk to the water’s edge, look at the water and hold left click. As the ocean drops, walk further down the beach to reach it.' },
-      { t: 'Pee when you’re full', d: 'When the bladder bar is full you can’t drink. Run to the 🚽 toilet and press E. You earn money for every litre.' },
-      { t: 'Upgrade at the shop', d: 'Press E at the 🛒 shop stall: Bigger Straw (faster, reaches further), Bigger Bladder and Running Shoes.' },
+      { t: 'Pee when you’re full', d: 'When the bladder bar is full you can’t drink. Walk into the blue porta potty, look at the hole and hold E.' },
+      { t: 'Collect treasure', d: 'Treasure washes up on the beach as the sea goes down. Look at it and press E to put it in your bag.' },
+      { t: 'Trade at the Sip Shop', d: 'Press E at the merchant. Sell your bag, then buy better straws and upgrades like Suction Power, Iron Bladder and Quick Flush.' },
       { t: 'Viewers fight back', d: 'Gifts ADD water. Helper gifts (Rose by default) drink for you. Change them in the game’s Settings.' },
     ],
   },

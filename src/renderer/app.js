@@ -1255,7 +1255,7 @@ $('#tut-detail').addEventListener('click', (e) => {
 /* ================= LIVE games (placeholders for now) ================= */
 const LIVE_GAMES = [
   { id: 'drink-ocean', name: 'Drink the Ocean', emoji: '\u{1F30A}', extra: '\u{1F964}', c1: '#0b6bd3', c2: '#00d4ff', ready: true,
-    desc: 'Walk the island in first person and drink the ocean through a straw. Pee when you’re full, upgrade in the shop. Gifts add water!' },
+    desc: 'Drink the ocean through a straw in first person. Collect treasure, trade at the Sip Shop and use the porta potty when you’re full. Gifts add water!' },
   { id: 'clear-snow', name: 'Clear the Snow', emoji: '\u2744\uFE0F', extra: '\u26C4', c1: '#5b7cff', c2: '#c9e6ff',
     desc: 'Shovel away the snow until the screen is clear.' },
   { id: 'cut-grass', name: 'Cut the Grass', emoji: '\u{1F33F}', extra: '\u{1F69C}', c1: '#1f9d4c', c2: '#9be15d',
