@@ -27,9 +27,13 @@ function top() {
   return best;
 }
 
+function leaders(n = 10) {
+  return Object.entries(jar.gifters).map(([id, g]) => ({ id, ...g })).sort((a, b) => b.coins - a.coins).slice(0, n);
+}
+
 function snapshot() {
   load();
-  return { total: jar.total, items: jar.items, top: top() };
+  return { total: jar.total, items: jar.items, top: top(), leaders: leaders() };
 }
 
 function add(e) {
@@ -49,14 +53,15 @@ function add(e) {
   g.coins += e.coins || 0;
   jar.gifters[e.user.id] = g;
   save();
-  onChange({ type: 'jar-add', items: added, total: jar.total, top: top() });
+  onChange({ type: 'jar-add', items: added, total: jar.total, top: top(), leaders: leaders(),
+    by: { name: e.user.name, avatar: e.user.avatar || '', gift: e.gift?.name || 'Gift', img: e.gift?.image || '', count: e.count || 1, coins: e.coins || 0 } });
 }
 
 function reset() {
   load();
   jar = { total: 0, items: [], gifters: {} };
   save();
-  onChange({ type: 'jar-reset', total: 0, items: [], top: null });
+  onChange({ type: 'jar-reset', total: 0, items: [], top: null, leaders: [] });
   return snapshot();
 }
 

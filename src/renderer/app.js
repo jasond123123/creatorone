@@ -390,6 +390,27 @@ function topSettings(isGift) {
     { k: 'zoom' },
   ];
 }
+function jarSettings() {
+  return [
+    { h: 'Text' },
+    { k: 'font', label: 'Font', type: 'select', v: 'Inter', options: ['Inter', 'Sora', 'Exo 2', 'Luckiest Guy', 'Arial', 'Impact', 'Verdana', 'Trebuchet MS', 'Georgia', 'Comic Sans MS', 'Courier New'] },
+    { k: 'fsize', label: 'Font size', type: 'range', min: 20, max: 100, v: '50' },
+    { k: 'lh', label: 'Line spacing', type: 'range', min: 0, max: 100, v: '50' },
+    { k: 'ls', label: 'Letter spacing', type: 'range', min: 0, max: 100, v: '50' },
+    { h: 'Position' },
+    { k: 'x', label: 'X offset', type: 'range', min: -600, max: 600, unit: 'px', v: '0' },
+    { k: 'y', label: 'Y offset', type: 'range', min: -600, max: 600, unit: 'px', v: '0' },
+    { k: 'scale', label: 'Scale factor', type: 'select', v: '1', options: [['0.4', '0.4×'], ['0.5', '0.5×'], ['0.6', '0.6×'], ['0.7', '0.7×'], ['0.8', '0.8×'], ['0.9', '0.9×'], ['1', '1×'], ['1.2', '1.2×'], ['1.5', '1.5×'], ['2', '2×']] },
+    { k: 'gscale', label: 'Gift scale factor', type: 'select', v: '1', options: [['0.5', '0.5×'], ['0.75', '0.75×'], ['1', '1×'], ['1.25', '1.25×'], ['1.5', '1.5×'], ['2', '2×']] },
+    { h: 'Alert' },
+    { k: 'alert', label: 'Show alert', type: 'check', v: '1' },
+    { k: 'adur', label: 'Alert duration', type: 'range', min: 1, max: 20, unit: ' s', v: '5' },
+    { h: 'Leaderboard' },
+    { k: 'lb', label: 'Show leaderboard', type: 'check', v: '1' },
+    { k: 'lbn', label: 'Show top', type: 'range', min: 1, max: 10, v: '3' },
+    { k: 'total', label: 'Show total coins', type: 'check', v: '1' },
+  ];
+}
 function topOpts(title, isGift) {
   const base = [{ k: 'title', label: 'Title', v: title }, { k: 'zoom', label: 'Size %', v: '60', type: 'number' }];
   return [...base, ...topSettings(isGift).filter((f) => f.k && f.label).map((f) => ({ ...f, hidden: true }))];
@@ -400,7 +421,7 @@ const OVERLAYS = [
   { id: 'counter', key: 'counter2', kind: 'counter', name: 'Gift Counter 2', icon: 'target', desc: 'Counts one gift this LIVE, with a goal if you want one.',
     defaults: { gift: 'Galaxy', coins: 1000, goal: 0, title: 'Galaxies' }, opts: [] },
   { id: 'coinjar', name: 'Coin Jar', icon: 'gift', desc: 'Gifts drop into a jar and pile up as your viewers send them.',
-    opts: [], actions: true, tall: true },
+    opts: jarSettings().filter((f) => f.k).map((f) => ({ ...f, hidden: true })), settings: jarSettings(), actions: true, tall: true },
   { id: 'topgift', name: 'Top Gift', icon: 'gift', desc: 'The viewer who sent the biggest gift.',
     opts: topOpts('Top Gift', true), settings: topSettings(true) },
   { id: 'topstreak', name: 'Top Streak', icon: 'trophy', desc: 'The viewer with the longest gift combo streak.',
