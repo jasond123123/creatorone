@@ -1672,3 +1672,26 @@ $('#btn-update-hide').addEventListener('click', () => { updHidden = true; $('#up
 $('#btn-check-update').addEventListener('click', async () => renderUpdate(await c1.update.check()));
 
 boot();
+
+/* ================= Report a problem ================= */
+{
+  const m = $('#report-modal'), f = $('#report-form');
+  c1.app.info().then((i) => $('#report-btn').classList.toggle('hidden', !i.reportsOn)); // shown once a Discord webhook is set in config.json
+  $('#report-btn').addEventListener('click', () => { f.reset(); f.screenshot.checked = true; m.classList.remove('hidden'); setTimeout(() => f.text.focus(), 50); });
+  $$('[data-close-report]').forEach((b) => b.addEventListener('click', () => m.classList.add('hidden')));
+  m.addEventListener('mousedown', (e) => { if (e.target === m) m.classList.add('hidden'); });
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('#report-send'); btn.disabled = true; btn.textContent = 'Sending…';
+    const data = { kind: f.kind.value, text: f.text.value, screenshot: f.screenshot.checked };
+    try {
+      if (data.screenshot) { m.classList.add('hidden'); await new Promise((r) => setTimeout(r, 250)); } // screenshot of the app, not the form
+      await c1.report.send(data);
+      m.classList.add('hidden'); toast('Thanks! Your report was sent.');
+    } catch (err) {
+      m.classList.remove('hidden');
+      toast(String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''));
+    }
+    btn.disabled = false; btn.textContent = 'Send report';
+  });
+}

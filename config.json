@@ -3,5 +3,6 @@
   "discordClientId": "1580113664319430740",
   "discordRedirectPort": 53134,
   "overlayPort": 21213,
-  "overlayBaseUrl": "https://overlays.creatoronelive.com/overlay/"
+  "overlayBaseUrl": "https://overlays.creatoronelive.com/overlay/",
+  "reportWebhook": ""
 }

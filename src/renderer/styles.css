@@ -832,3 +832,13 @@ input::placeholder { color: var(--faint); }
 .snd-more { justify-self: center; margin-top: 6px; }
 .snd-trigpop small :is(img, svg, i), .snd-pick small :is(img, svg, i) { width: 13px !important; height: 13px !important; }
 .snd-trigpop .list button > span:last-child { display: flex; align-items: center; gap: 6px; }
+
+/* ---------- Report a problem ---------- */
+.report-pill { display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255,90,103,.35); background: rgba(255,90,103,.07); color: #ff8f99; font-size: 12.5px; font-weight: 600; line-height: 1; cursor: pointer; transition: .18s ease; }
+.report-pill:hover { border-color: rgba(255,90,103,.7); background: rgba(255,90,103,.14); color: #ffb3ba; transform: translateY(-1px); }
+.report-pill i, .report-pill svg { width: 15px; height: 15px; display: grid; }
+.modal.report-modal { width: min(520px, 92vw); }
+.report-body { padding: 8px 22px 6px; display: grid; gap: 14px; }
+.report-body > label:not(.toggle) { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
+.report-body textarea { resize: vertical; min-height: 110px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--text); padding: 10px 12px; font: 500 13.5px Inter, sans-serif; outline: none; }
+.report-body textarea:focus { border-color: rgba(124,92,255,.6); }

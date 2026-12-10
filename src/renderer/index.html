@@ -67,6 +67,7 @@
       </div>
       <div class="top-mid"></div>
       <div class="top-right">
+        <button id="report-btn" class="report-pill hidden" title="Report a problem"><i data-icon="flag"></i><span>Report a problem</span></button>
         <button id="live-pill" class="live-pill off" title="TikTok LIVE connection">
           <img class="tt-mini" src="tiktok-logo.png" alt="" /><span class="pulse"></span><span id="live-pill-text">Not connected</span>
         </button>
@@ -454,6 +455,20 @@
     </form>
   </div>
 
+  <div class="modal-back hidden" id="report-modal">
+    <form class="modal glass report-modal" id="report-form" autocomplete="off">
+      <div class="modal-head"><h3>🚩 Report a problem</h3><button type="button" class="icon-btn" data-close-report><i data-icon="x"></i></button></div>
+      <div class="report-body">
+        <label>What kind of problem?<select class="select" name="kind">
+          <option>Something isn't working</option><option>TikTok won't connect</option><option>Overlay problem</option>
+          <option>Game problem</option><option>Sound Alerts problem</option><option>Idea / request</option><option>Other</option></select></label>
+        <label>What happened?<textarea name="text" rows="6" maxlength="3500" placeholder="Tell us what you were doing and what went wrong…" required></textarea></label>
+        <label class="toggle"><input type="checkbox" name="screenshot" checked /><span class="sw"></span><span>Add a screenshot of CreatorOne</span></label>
+        <p class="muted tiny">Your Discord name, TikTok @, app version and connection status are sent with the report so we can help faster.</p>
+      </div>
+      <div class="modal-foot"><div class="spacer"></div><button type="button" class="btn btn-ghost" data-close-report>Cancel</button><button type="submit" class="btn btn-primary" id="report-send">Send report</button></div>
+    </form>
+  </div>
   <div class="modal-back hidden" id="cust-modal">
     <form class="modal glass cust-modal" id="cust-form" autocomplete="off">
       <div class="modal-head">

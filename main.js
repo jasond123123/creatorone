@@ -173,10 +173,51 @@ ipcMain.handle('gifts:info', () => ({ count: gifts.count(), fetchedAt: gifts.get
 ipcMain.handle('gifts:refresh', async () => { await gifts.refresh(true); return { count: gifts.count(), fetchedAt: gifts.get().fetchedAt }; });
 
 /* ---------------- App ---------------- */
+// ---- Report a problem: sends to the agency's Discord channel (webhook in config.json) ----
+let lastReport = 0;
+ipcMain.handle('report:send', async (_e, r = {}) => {
+  const hook = CONFIG.reportWebhook || '';
+  if (!/^https:\/\/(canary\.|ptb\.)?discord(app)?\.com\/api\/webhooks\//.test(hook)) throw new Error('Reports aren’t set up yet. Ask your agency to turn them on.');
+  if (Date.now() - lastReport < 60000) throw new Error('You just sent a report. Wait a minute before sending another.');
+  const text = String(r.text || '').trim().slice(0, 3500);
+  if (text.length < 5) throw new Error('Tell us a bit more about the problem.');
+  const auth = store.loadSecret('auth.bin') || {};
+  const u = auth.user || {};
+  const st = session.snapshot();
+  const set = getSettings();
+  const embed = {
+    title: `🚩 ${String(r.kind || 'Problem').slice(0, 80)}`,
+    description: text,
+    color: 0xff5a67,
+    fields: [
+      { name: 'Discord', value: u.id ? `${u.displayName || u.username || 'User'} (<@${u.id}>)` : 'Not signed in', inline: true },
+      { name: 'TikTok', value: set.tiktokUsername ? '@' + set.tiktokUsername : '—', inline: true },
+      { name: 'Connection', value: `${st.status}${st.username ? ' · @' + st.username : ''}`, inline: true },
+      { name: 'App', value: `CreatorOne v${app.getVersion()} · ${process.platform} ${require('os').release()}`, inline: true },
+    ],
+    timestamp: new Date().toISOString(),
+  };
+  const form = new FormData();
+  const payload = { username: 'CreatorOne reports', embeds: [embed], allowed_mentions: { parse: [] } };
+  if (r.screenshot && win && !win.isDestroyed()) {
+    try {
+      const img = await win.webContents.capturePage();
+      form.append('files[0]', new Blob([img.toPNG()], { type: 'image/png' }), 'screenshot.png');
+      embed.image = { url: 'attachment://screenshot.png' };
+    } catch {}
+  }
+  form.append('payload_json', JSON.stringify(payload));
+  const res = await fetch(hook, { method: 'POST', body: form });
+  if (!res.ok) throw new Error(`Couldn't send the report (${res.status}). Try again in a minute.`);
+  lastReport = Date.now();
+  return true;
+});
+
 ipcMain.handle('app:info', () => ({
   version: app.getVersion(),
   overlayPort: OVERLAY_PORT,
   overlayBaseUrl: CONFIG.overlayBaseUrl || '',
+  reportsOn: /^https:\/\//.test(CONFIG.reportWebhook || ''),
   overlayOk: overlay.ok,
   overlayError: overlay.error || null,
   discordConfigured: !!DISCORD_CLIENT_ID && !String(DISCORD_CLIENT_ID).startsWith('PASTE_'),
