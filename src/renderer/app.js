@@ -76,7 +76,7 @@ async function boot() {
   try { user = await c1.auth.get(); } catch {}
   const bootEl = $('#boot');
   setTimeout(() => { bootEl.classList.add('out'); setTimeout(() => bootEl.remove(), 400); }, 500);
-  if (user) enterApp(user); else showLogin();
+  if (user) enterApp(user); else { showLogin(); try { const why = await c1.auth.reason(); if (why) showLoginError(why); } catch {} }
 }
 
 function showLogin() {
@@ -107,6 +107,7 @@ $('#btn-discord').addEventListener('click', async () => {
 });
 $('#btn-login-cancel').addEventListener('click', () => c1.auth.cancel());
 
+c1.auth.onRevoked((msg) => { state.user = null; $('#user-chip').classList.remove('open'); showLogin(); showLoginError(msg); });
 async function logout() {
   await c1.auth.logout();
   state.user = null;

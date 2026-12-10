@@ -4,5 +4,7 @@
   "discordRedirectPort": 53134,
   "overlayPort": 21213,
   "overlayBaseUrl": "https://overlays.creatoronelive.com/overlay/",
-  "reportWebhook": ""
+  "reportWebhook": "",
+  "requiredGuildId": "",
+  "requiredRoleId": ""
 }

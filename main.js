@@ -240,12 +240,32 @@ ipcMain.handle('app:storage', async () => {
 });
 
 /* ---------------- Auth (Discord) ---------------- */
+// Only people with the CreatorOne role in the agency's Discord server can use the app.
+const ROLE_GUILD = String(CONFIG.requiredGuildId || '').trim(), ROLE_ID = String(CONFIG.requiredRoleId || '').trim();
+const ROLE_ON = /^\d{15,}$/.test(ROLE_GUILD) && /^\d{15,}$/.test(ROLE_ID);
+const ROLE_KEY = ROLE_ON ? `${ROLE_GUILD}:${ROLE_ID}` : '';
+const ROLE_MSG = {
+  'not-member': 'You need to join the agency’s Discord server to use CreatorOne.',
+  'no-role': 'You don’t have the CreatorOne role in the agency’s Discord server yet. Ask your agency to give it to you, then sign in again.',
+  scope: 'Please sign in again so CreatorOne can check your Discord role.',
+  expired: 'Your Discord login expired. Please sign in again.',
+};
+let authReason = '';
+async function roleOk(token) {
+  if (!ROLE_ON) return { ok: true };
+  try { return await discord.checkRole(token, ROLE_GUILD, ROLE_ID); }
+  catch (e) { return { ok: true, soft: true }; } // Discord busy / offline: don't lock people out for that
+}
+ipcMain.handle('auth:reason', () => { const r = authReason; authReason = ''; return r; });
 ipcMain.handle('auth:get', async () => {
   const saved = store.loadSecret('auth.bin');
   if (!saved?.accessToken) return null;
   if (saved.expiresAt && saved.expiresAt < Date.now()) { store.saveSecret('auth.bin', null); return null; }
+  if (ROLE_ON && saved.roleKey !== ROLE_KEY) { store.saveSecret('auth.bin', null); authReason = ROLE_MSG.scope; return null; }
   try {
     const user = await discord.fetchUser(saved.accessToken);
+    const r = await roleOk(saved.accessToken);
+    if (!r.ok) { store.saveSecret('auth.bin', null); authReason = ROLE_MSG[r.reason] || ROLE_MSG['no-role']; return null; }
     store.saveSecret('auth.bin', { ...saved, user });
     return user;
   } catch (e) {
@@ -255,12 +275,23 @@ ipcMain.handle('auth:get', async () => {
 });
 
 ipcMain.handle('auth:login', async () => {
-  const tok = await discord.login({ clientId: DISCORD_CLIENT_ID, port: REDIRECT_PORT });
+  const tok = await discord.login({ clientId: DISCORD_CLIENT_ID, port: REDIRECT_PORT, scope: ROLE_ON ? 'identify guilds.members.read' : 'identify' });
   const user = await discord.fetchUser(tok.accessToken);
-  store.saveSecret('auth.bin', { ...tok, user });
   if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+  const r = await roleOk(tok.accessToken);
+  if (!r.ok) throw new Error(ROLE_MSG[r.reason] || ROLE_MSG['no-role']);
+  store.saveSecret('auth.bin', { ...tok, user, roleKey: ROLE_KEY });
   return user;
 });
+
+// Role taken away while the app is open? Sign them out (checked every 30 minutes).
+setInterval(async () => {
+  if (!ROLE_ON) return;
+  const saved = store.loadSecret('auth.bin');
+  if (!saved?.accessToken) return;
+  const r = await roleOk(saved.accessToken);
+  if (!r.ok) { store.saveSecret('auth.bin', null); await session.disconnect(); send('auth:revoked', ROLE_MSG[r.reason] || ROLE_MSG['no-role']); }
+}, 30 * 60 * 1000);
 
 ipcMain.handle('auth:cancel', () => discord.cancelLogin());
 

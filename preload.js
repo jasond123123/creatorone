@@ -36,6 +36,8 @@ contextBridge.exposeInMainWorld('c1', {
     login: invoke('auth:login'),
     cancel: invoke('auth:cancel'),
     logout: invoke('auth:logout'),
+    reason: invoke('auth:reason'),
+    onRevoked: listen('auth:revoked'),
   },
   settings: { get: invoke('settings:get'), set: invoke('settings:set') },
   tiktok: {

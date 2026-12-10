@@ -28,7 +28,7 @@ const CALLBACK_PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>C
 
 let activeServer = null;
 
-function login({ clientId, port }) {
+function login({ clientId, port, scope }) {
   return new Promise((resolve, reject) => {
     if (!clientId || clientId.startsWith('PASTE_')) {
       reject(new Error('Discord Client ID is not set. Add it to config.json (see README).'));
@@ -89,7 +89,7 @@ function login({ clientId, port }) {
       auth.searchParams.set('client_id', clientId);
       auth.searchParams.set('response_type', 'token');
       auth.searchParams.set('redirect_uri', redirectUri);
-      auth.searchParams.set('scope', 'identify');
+      auth.searchParams.set('scope', scope || 'identify');
       auth.searchParams.set('state', state);
       auth.searchParams.set('prompt', 'none');
       shell.openExternal(auth.toString());
@@ -112,4 +112,16 @@ async function fetchUser(accessToken) {
   return { id: u.id, username: u.username, displayName: u.global_name || u.username, avatar };
 }
 
-module.exports = { login, cancelLogin, fetchUser };
+// Is this person in the agency's server with the required role? (needs the guilds.members.read scope)
+async function checkRole(accessToken, guildId, roleId) {
+  const res = await fetch(`${API}/users/@me/guilds/${guildId}/member`, { headers: { Authorization: `Bearer ${accessToken}` } });
+  if (res.status === 401) return { ok: false, reason: 'expired' };
+  if (res.status === 403) return { ok: false, reason: 'scope' };      // signed in before the role check existed
+  if (res.status === 404) return { ok: false, reason: 'not-member' };
+  if (res.status === 429) { const e = new Error('rate limited'); e.soft = true; throw e; }
+  if (!res.ok) { const e = new Error(`Discord error ${res.status}`); e.soft = true; throw e; }
+  const m = await res.json();
+  return (m.roles || []).includes(String(roleId)) ? { ok: true } : { ok: false, reason: 'no-role' };
+}
+
+module.exports = { login, cancelLogin, fetchUser, checkRole };
