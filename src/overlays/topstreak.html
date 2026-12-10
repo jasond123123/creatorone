@@ -10,7 +10,7 @@
 <script src="overlay.js"></script>
 <script src="top.js"></script>
 <script>
-  document.getElementById('label').textContent = CO.str('title', 'Top Streak');
+  TopFX.text(document.getElementById('label'), CO.str('title', 'Top Streak'));
   let lastKey = '';
   let previewGift = null;
 
@@ -21,13 +21,13 @@
     if (!t) {
       const g = previewGift;
       art.innerHTML = g ? `<img src="${CO.esc(g.image)}" referrerpolicy="no-referrer" alt="">` : '<div class="none">🌹</div>';
-      name.textContent = 'Username';
+      TopFX.text(name, 'Username');
       TopFX.set(value, CO.preview ? 25 : 0, { prefix: 'x ', animate: false });
       return;
     }
     const key = t.user.id + '|' + t.count + '|' + t.gift.name;
     art.innerHTML = t.gift.image ? `<img src="${CO.esc(t.gift.image)}" referrerpolicy="no-referrer" alt="">` : '<div class="none">🎁</div>';
-    name.textContent = t.user.name;
+    TopFX.text(name, t.user.name);
     TopFX.set(value, t.count, { prefix: 'x ', sparkle: lastKey.startsWith(t.user.id + '|') });
     if (key !== lastKey) {
       const newHolder = !lastKey.startsWith(t.user.id + '|');

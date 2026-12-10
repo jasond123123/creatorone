@@ -848,3 +848,21 @@ input::placeholder { color: var(--faint); }
 .goals-head { display: flex; align-items: center; gap: 12px; }
 .goals-head .stat-range { margin-left: auto; }
 .stat-range .chip { height: 30px; padding: 0 14px; font-size: 12.5px; }
+
+/* ---------- Overlay Settings window ---------- */
+.modal.ovs-modal { width: min(980px, 94vw); max-height: 92vh; display: flex; flex-direction: column; }
+.ovs-modal .cust-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; overflow: hidden; }
+.ovs-modal .cust-prev { height: auto; min-height: 320px; }
+.ovs-modal .cust-prev iframe { height: 100%; }
+.ovs-fields { overflow-y: auto; padding-right: 6px; display: grid; gap: 8px; align-content: start; max-height: 62vh; }
+.ovs-h { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--teal); margin-top: 8px; }
+.ovs-h:first-child { margin-top: 0; }
+.ovs-fields .crow { display: grid; grid-template-columns: 150px 1fr auto; align-items: center; gap: 10px; font-size: 13px; }
+.ovs-fields .crow output { min-width: 50px; text-align: right; font-size: 12px; color: var(--muted); }
+.ovs-fields .crow .select, .ovs-fields .ovs-text { grid-column: 2 / 4; height: 36px; }
+.ovs-fields .ovs-text { border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--text); padding: 0 10px; font: 600 13px Inter, sans-serif; }
+.ovs-fields input[type=color] { grid-column: 2 / 4; width: 56px; height: 32px; border: 1px solid var(--line); border-radius: 8px; background: transparent; padding: 2px; }
+.ovs-fields input[type=range] { accent-color: #7c5cff; }
+.ovs-check { font-size: 13px; }
+.ovs-modal .cust-prev { background-color: #262a3d; }
+.ovs-modal .cust-prev iframe { position: absolute; top: 0; left: 0; width: 200%; height: 200%; transform: scale(.5); transform-origin: 0 0; }

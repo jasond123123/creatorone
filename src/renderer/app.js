@@ -350,6 +350,50 @@ function renderLeaders() {
 }
 
 /* ================= Overlays ================= */
+// Settings window fields for Top Gift / Top Streak (keys match what top.js reads from the link)
+function topSettings(isGift) {
+  return [
+    { h: 'Text' },
+    { k: 'font', label: 'Font', type: 'select', v: 'Sora', options: ['Sora', 'Luckiest Guy', 'Exo 2', 'Inter', 'Arial', 'Impact', 'Verdana', 'Trebuchet MS', 'Georgia', 'Comic Sans MS', 'Courier New'] },
+    { k: 'fsize', label: 'Font size', type: 'range', min: 20, max: 100, v: '50' },
+    { k: 'lh', label: 'Line spacing', type: 'range', min: 0, max: 100, v: '50' },
+    { k: 'ls', label: 'Letter spacing', type: 'range', min: 0, max: 100, v: '50' },
+    { h: 'Title' },
+    { k: 'title' },
+    { k: 'tsize', label: 'Title size', type: 'range', min: 10, max: 200, unit: 'px', v: '66' },
+    { k: 'tcolor', label: 'Title colour', type: 'color', v: '#f2f3ff' },
+    { h: 'Username' },
+    { k: 'ncolor', label: 'Username colour', type: 'color', v: '#ffffff' },
+    { k: 'nsize', label: 'Username size', type: 'range', min: 10, max: 200, unit: 'px', v: '104' },
+    { h: isGift ? 'Coins' : 'Streak count' },
+    { k: 'coins', label: isGift ? 'Show gift coins' : 'Show streak count', type: 'check', v: '1' },
+    { k: 'ccolor', label: isGift ? 'Coins colour' : 'Count colour', type: 'color', v: '#ffcf4d' },
+    { k: 'shine', label: 'Gold shine effect', type: 'check', v: '1' },
+    { k: 'csize', label: isGift ? 'Coins size' : 'Count size', type: 'range', min: 10, max: 200, unit: 'px', v: '94' },
+    ...(isGift ? [{ k: 'alias', label: 'Coins alias', type: 'text', v: '', ph: 'e.g. Coins' }] : []),
+    { h: 'Position' },
+    { k: 'ty', label: 'Title offset', type: 'range', min: -300, max: 300, unit: 'px', v: '0' },
+    { k: 'gy', label: 'Gift offset', type: 'range', min: -300, max: 300, unit: 'px', v: '0' },
+    { k: 'ny', label: 'Username offset', type: 'range', min: -300, max: 300, unit: 'px', v: '0' },
+    { k: 'cy', label: isGift ? 'Coins offset' : 'Count offset', type: 'range', min: -300, max: 300, unit: 'px', v: '0' },
+    { h: 'Border & gift image' },
+    { k: 'border', label: 'Font border', type: 'check', v: '1' },
+    { k: 'bcolor', label: 'Border colour', type: 'color', v: '#080a18' },
+    { k: 'gift', label: 'Gift image visible', type: 'check', v: '1' },
+    { k: 'gop', label: 'Gift image opacity', type: 'range', min: 0, max: 100, unit: '%', v: '100' },
+    { h: 'Text effects' },
+    { k: 'tfx', label: 'Title effect', type: 'select', v: 'none', options: [['none', 'None'], ['glow', 'Glow'], ['shadow', 'Shadow'], ['rainbow', 'Rainbow'], ['gradient', 'Gradient']] },
+    { k: 'twave', label: 'Title wave animation', type: 'check', v: '0' },
+    { k: 'nfx', label: 'Username effect', type: 'select', v: 'none', options: [['none', 'None'], ['glow', 'Glow'], ['shadow', 'Shadow'], ['rainbow', 'Rainbow'], ['gradient', 'Gradient']] },
+    { k: 'nwave', label: 'Username wave animation', type: 'check', v: '0' },
+    { h: 'Size' },
+    { k: 'zoom' },
+  ];
+}
+function topOpts(title, isGift) {
+  const base = [{ k: 'title', label: 'Title', v: title }, { k: 'zoom', label: 'Size %', v: '60', type: 'number' }];
+  return [...base, ...topSettings(isGift).filter((f) => f.k && f.label).map((f) => ({ ...f, hidden: true }))];
+}
 const OVERLAYS = [
   { id: 'counter', key: 'counter1', kind: 'counter', name: 'Gift Counter 1', icon: 'target', desc: 'Counts one gift this LIVE, with a goal if you want one.',
     defaults: { gift: 'Rose', coins: 1, goal: 50, title: 'Rose Goal' }, opts: [] },
@@ -358,9 +402,9 @@ const OVERLAYS = [
   { id: 'coinjar', name: 'Coin Jar', icon: 'gift', desc: 'Gifts drop into a jar and pile up as your viewers send them.',
     opts: [], actions: true, tall: true },
   { id: 'topgift', name: 'Top Gift', icon: 'gift', desc: 'The viewer who sent the biggest gift.',
-    opts: [{ k: 'title', label: 'Title', v: 'Top Gift' }, { k: 'zoom', label: 'Size %', v: '100', type: 'number' }] },
+    opts: topOpts('Top Gift', true), settings: topSettings(true) },
   { id: 'topstreak', name: 'Top Streak', icon: 'trophy', desc: 'The viewer with the longest gift combo streak.',
-    opts: [{ k: 'title', label: 'Title', v: 'Top Streak' }, { k: 'zoom', label: 'Size %', v: '100', type: 'number' }] },
+    opts: topOpts('Top Streak', false), settings: topSettings(false) },
   { id: 'leaderboard', name: 'Gift Leaderboard', icon: 'trophy', desc: 'Top gifters ranked by coins, updates live.',
     opts: [{ k: 'title', label: 'Title', v: 'Top Gifters' }, { k: 'limit', label: 'Show top', v: '5', type: 'number' }] },
   { id: 'alerts', name: 'Gift Alerts', icon: 'bell', desc: 'Pop-up alert for every gift and new follower.',
@@ -439,7 +483,7 @@ function goalCardHtml(o) {
         <div class="url-row">
           <input readonly data-url value="${goalUrl(o)}">
           <button class="icon-btn" data-copy title="Copy link">${icon('copy')}</button>
-          <button class="icon-btn" data-open title="Open in browser">${icon('external')}</button>
+          <button class="icon-btn" data-settings title="Settings">${icon('settings')}</button>
         </div>
         <div class="ov-actions">
           <button class="btn btn-ghost btn-sm" data-g-test>${icon('play')}Test</button>
@@ -453,6 +497,77 @@ function refreshGoalCard(card, o, reloadPreview = true) {
   card.querySelector('.style-label').textContent = `Style ${goalPrefs(o).style}/${GOAL_STYLES}`;
   if (reloadPreview) { clearTimeout(card._t); card._t = setTimeout(() => { card.querySelector('iframe').src = withPreview(goalUrl(o, true)); }, 300); }
 }
+
+/* ---- Overlay Settings window (Top Gift / Top Streak and the simple overlays) ---- */
+const ovsModal = document.createElement('div');
+ovsModal.className = 'modal-back hidden';
+document.body.appendChild(ovsModal);
+let ovsTarget = null;
+function ovsFields(o) {
+  if (o.settings) return o.settings.map((f) => (f.k && !f.label ? { ...o.opts.find((p) => p.k === f.k), hidden: false } : f));
+  return o.opts.filter((p) => !p.hidden).map((p) => ({ ...p, type: p.type === 'number' ? 'number' : 'text' }));
+}
+function ovsFieldHtml(f, v) {
+  if (f.h) return `<div class="ovs-h">${esc(f.h)}</div>`;
+  const lab = `<span>${esc(f.label)}</span>`;
+  if (f.type === 'select') return `<label class="crow">${lab}<select class="select" data-ovs="${f.k}">${f.options.map((op) => { const [val, txt] = Array.isArray(op) ? op : [op, op]; return `<option value="${esc(val)}" ${String(v) === String(val) ? 'selected' : ''}>${esc(txt)}</option>`; }).join('')}</select></label>`;
+  if (f.type === 'range') return `<label class="crow">${lab}<input type="range" data-ovs="${f.k}" min="${f.min}" max="${f.max}" value="${esc(v)}"><output>${esc(v)}${f.unit || ''}</output></label>`;
+  if (f.type === 'color') return `<label class="crow">${lab}<input type="color" data-ovs="${f.k}" value="${esc(v)}"></label>`;
+  if (f.type === 'check') return `<label class="toggle ovs-check"><input type="checkbox" data-ovs="${f.k}" ${String(v) === '1' ? 'checked' : ''}><span class="sw"></span><span>${esc(f.label)}</span></label>`;
+  return `<label class="crow">${lab}<input class="ovs-text" data-ovs="${f.k}" value="${esc(v)}" ${f.type === 'number' ? 'inputmode="numeric"' : ''} placeholder="${esc(f.ph || '')}"></label>`;
+}
+function ovsRender() {
+  const { o } = ovsTarget, vals = simpleOpts(o);
+  ovsModal.innerHTML = `<div class="modal glass cust-modal ovs-modal">
+    <div class="modal-head"><h3>${esc(o.name)} settings</h3><button type="button" class="icon-btn" data-ovs-cancel>${icon('x')}</button></div>
+    <div class="cust-body">
+      <div class="cust-prev"><iframe tabindex="-1" src="${withPreview(ovUrl(o, null, true))}"></iframe></div>
+      <div class="ovs-fields">${ovsFields(o).map((f) => ovsFieldHtml(f, vals[f.k])).join('')}</div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-ghost btn-sm" data-ovs-reset>${icon('refresh')}Reset to default</button>
+      <div class="spacer"></div>
+      <button type="button" class="btn btn-ghost" data-ovs-test>${icon('play')}Test</button>
+      <button type="button" class="btn btn-ghost" data-ovs-cancel>Cancel</button>
+      <button type="button" class="btn btn-primary" data-ovs-ok>OK</button>
+    </div>
+  </div>`;
+}
+function ovsSave(optsObj) {
+  const { o, card } = ovsTarget, key = ovKey(o), all = state.settings.overlayPrefs || {};
+  state.settings.overlayPrefs = { ...all, [key]: { ...(all[key] || {}), opts: optsObj } };
+  clearTimeout(prefsTimer);
+  prefsTimer = setTimeout(() => c1.settings.set({ overlayPrefs: state.settings.overlayPrefs }), 300);
+  card.querySelector('[data-url]').value = ovUrl(o, card);
+  card.querySelectorAll('[data-opt]').forEach((inp) => { inp.value = optsObj[inp.dataset.opt] ?? inp.value; });
+  syncLinks();
+  clearTimeout(ovsTarget.t);
+  ovsTarget.t = setTimeout(() => {
+    const prev = withPreview(ovUrl(o, null, true));
+    ovsModal.querySelector('iframe').src = prev; card.querySelector('iframe').src = prev;
+  }, 250);
+}
+function openOvSettings(o, card) {
+  ovsTarget = { o, card, before: JSON.stringify(simpleOpts(o)) };
+  ovsRender();
+  ovsModal.classList.remove('hidden');
+}
+ovsModal.addEventListener('input', (e) => {
+  const f = e.target.closest('[data-ovs]'); if (!f || !ovsTarget) return;
+  const v = f.type === 'checkbox' ? (f.checked ? '1' : '0') : f.value;
+  const out = f.parentElement.querySelector('output');
+  if (out) { const fd = ovsFields(ovsTarget.o).find((x) => x.k === f.dataset.ovs); out.textContent = v + ((fd && fd.unit) || ''); }
+  ovsSave({ ...simpleOpts(ovsTarget.o), [f.dataset.ovs]: v });
+});
+ovsModal.addEventListener('change', (e) => { if (e.target.matches('select[data-ovs], input[type=checkbox][data-ovs]')) e.target.dispatchEvent(new Event('input', { bubbles: true })); });
+ovsModal.addEventListener('click', (e) => {
+  if (!ovsTarget) return;
+  if (e.target.closest('[data-ovs-reset]')) { const d = {}; for (const p of ovsTarget.o.opts) d[p.k] = p.v; ovsSave(d); ovsRender(); }
+  if (e.target.closest('[data-ovs-test]')) { c1.tiktok.simulate('gift'); ovsModal.querySelector('iframe').src = ovUrl(ovsTarget.o, null, true); }
+  if (e.target.closest('[data-ovs-cancel]')) { ovsSave(JSON.parse(ovsTarget.before)); ovsModal.classList.add('hidden'); }
+  if (e.target.closest('[data-ovs-ok]')) { ovsModal.classList.add('hidden'); toast('Overlay settings saved'); }
+});
+ovsModal.addEventListener('mousedown', (e) => { if (e.target === ovsModal) ovsModal.classList.add('hidden'); });
 
 /* ---- Follower Count ---- */
 const FOL_STYLES = 4;
@@ -498,7 +613,7 @@ function folCardHtml(o) {
         <div class="url-row">
           <input readonly data-url value="${folUrl(o)}">
           <button class="icon-btn" data-copy title="Copy link">${icon('copy')}</button>
-          <button class="icon-btn" data-open title="Open in browser">${icon('external')}</button>
+
         </div>
         <div class="ov-actions">
           <button class="btn btn-ghost btn-sm" data-f-test>${icon('play')}Test</button>
@@ -732,7 +847,7 @@ function counterCardHtml(o) {
         <div class="url-row">
           <input readonly data-url value="${counterUrl(o)}">
           <button class="icon-btn" data-copy title="Copy link">${icon('copy')}</button>
-          <button class="icon-btn" data-open title="Open in browser">${icon('external')}</button>
+          ${o.settings || o.opts.length ? `<button class="icon-btn" data-settings title="Settings">${icon('settings')}</button>` : ''}
         </div>
       </div>
     </div>`;
@@ -767,6 +882,7 @@ function ovUrl(o, card, local = false) {
   const vals = simpleOpts(o);
   for (const opt of o.opts) {
     const v = vals[opt.k];
+    if (opt.hidden && String(v) === String(opt.v)) continue; // default: keeps the link short
     if (v !== '' && v != null && !(opt.k === 'step' && Number(v) === 0)) q.set(opt.k, v);
   }
   if (!local) q.set('k', ovKey(o));
@@ -810,7 +926,7 @@ function renderOverlays() {
       <div class="ov-prev"><iframe src="${withPreview(ovUrl(o, null, true))}" tabindex="-1"></iframe></div>
       <div class="ov-body">
         <div class="ov-title"><i>${icon(o.icon)}</i><div><h3>${o.name}</h3><div class="muted tiny">${o.desc}</div></div></div>
-        ${o.opts.length ? `<div class="ov-opts">${o.opts.map((p) => `<label>${p.label}<input data-opt="${p.k}" value="${esc(simpleOpts(o)[p.k])}" ${p.type === 'number' ? 'inputmode="numeric"' : ''}></label>`).join('')}</div>` : ''}
+        ${o.opts.length ? `<div class="ov-opts">${o.opts.filter((p) => !p.hidden).map((p) => `<label>${p.label}<input data-opt="${p.k}" value="${esc(simpleOpts(o)[p.k])}" ${p.type === 'number' ? 'inputmode="numeric"' : ''}></label>`).join('')}</div>` : ''}
         ${o.actions ? `<div class="ov-actions">
           <button class="btn btn-ghost btn-sm" data-jar-test>${icon('play')}Test</button>
           <button class="btn btn-ghost btn-sm danger-text" data-jar-reset>${icon('refresh')}Reset jar</button>
@@ -819,7 +935,7 @@ function renderOverlays() {
         <div class="url-row">
           <input readonly data-url value="${ovUrl(o)}">
           <button class="icon-btn" data-copy title="Copy link">${icon('copy')}</button>
-          <button class="icon-btn" data-open title="Open in browser">${icon('external')}</button>
+          <button class="icon-btn" data-settings title="Settings">${icon('settings')}</button>
         </div>
       </div>
     </div>`).join('');
@@ -903,7 +1019,12 @@ $('#overlay-grid').addEventListener('click', async (e) => {
     await c1.jar.reset(); toast('Coin Jar emptied'); return;
   }
   if (e.target.closest('[data-copy]')) { await c1.app.copy(url); toast('Overlay link copied'); }
-  if (e.target.closest('[data-open]')) c1.app.openExternal(url);
+  if (e.target.closest('[data-settings]')) {
+    const o = OVERLAYS.find((x) => (x.key || x.id) === card.dataset.ov);
+    if (o.kind === 'goal') openCustomize(o, card);
+    else if (o.kind === 'followers') openFolCustomize(o, card);
+    else openOvSettings(o, card);
+  }
 });
 $('#home-overlays').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-copy-ov]');
