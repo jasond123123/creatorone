@@ -5,6 +5,6 @@
   "overlayPort": 21213,
   "overlayBaseUrl": "https://overlays.creatoronelive.com/overlay/",
   "reportWebhook": "",
-  "requiredGuildId": "",
-  "requiredRoleId": ""
+  "requiredGuildId": "1579838287923646606",
+  "requiredRoleId": "1579839315029262406"
 }
