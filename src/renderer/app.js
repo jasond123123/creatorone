@@ -1002,7 +1002,7 @@ function goalCard(d, g) {
   let status, cls;
   if (value >= goal) { status = 'Goal reached!'; cls = 'done'; }
   else if (pct >= pacePct - 2) { status = 'On track'; cls = 'ok'; }
-  else { status = 'Behind'; cls = 'behind'; }
+  else { status = ''; cls = 'behind'; }
   let foot = value >= goal ? 'Smashed it \u{1F389}' : d.left(d.k === 'hours' ? remaining : Math.ceil(remaining));
   if (d.k === 'validDays' && g.todaySeconds < g.validDaySeconds && value < goal) {
     foot = `Today: ${hm(g.todaySeconds)} / 1h`;
@@ -1012,7 +1012,7 @@ function goalCard(d, g) {
     foot += ` \u00b7 ${d.k === 'coins' ? `<span class="with-coin">${icon('coin', 13)}${perTxt}</span>` : perTxt}`;
   }
   return `<div class="goal ${cls}" style="--c:${d.c};--c2:${d.c2}">
-    <div class="goal-top"><i>${icon(d.icon)}</i><span>${d.label}</span><em class="goal-badge">${status}</em></div>
+    <div class="goal-top"><i>${icon(d.icon)}</i><span>${d.label}</span>${status ? `<em class="goal-badge">${status}</em>` : ''}</div>
     <div class="goal-val">${d.k === 'coins' ? icon('coin', 24) : ''}<b>${d.fmt(value)}</b><span>/ ${d.fmt(goal)}</span></div>
     <div class="goal-bar"><span style="width:${pct.toFixed(1)}%"></span><i class="pace" style="left:${pacePct.toFixed(1)}%" title="Where you should be today"></i></div>
     <div class="goal-foot"><span>${foot}</span><span>${Math.floor(pct)}%</span></div>
@@ -1026,7 +1026,7 @@ function renderGoals(g) {
   $('#home-goals').innerHTML = html;
   $('#live-goals').innerHTML = html;
   const daysLeft = g.daysInMonth - g.dayOfMonth;
-  const t = `${g.monthName} goals <small>${daysLeft} day${daysLeft === 1 ? '' : 's'} left</small>`;
+  const t = `LIVE Stats <small>${daysLeft} day${daysLeft === 1 ? '' : 's'} left</small>`;
   $('#home-goals-title').innerHTML = t;
   $('#live-goals-title').innerHTML = t;
 }
