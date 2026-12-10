@@ -390,6 +390,35 @@ function topSettings(isGift) {
     { k: 'zoom' },
   ];
 }
+const FX_OPTS = [['none', 'None'], ['glow', 'Glow'], ['shadow', 'Shadow'], ['rainbow', 'Rainbow'], ['gradient', 'Gradient']];
+function counterSettings() {
+  return [
+    { h: 'Text' },
+    { k: 'font', label: 'Font', type: 'select', v: 'Sora', options: ['Sora', 'Luckiest Guy', 'Exo 2', 'Inter', 'Arial', 'Impact', 'Verdana', 'Trebuchet MS', 'Georgia', 'Comic Sans MS', 'Courier New'] },
+    { k: 'fsize', label: 'Font size', type: 'range', min: 20, max: 100, v: '50' },
+    { k: 'lh', label: 'Line spacing', type: 'range', min: 0, max: 100, v: '50' },
+    { k: 'ls', label: 'Letter spacing', type: 'range', min: 0, max: 100, v: '50' },
+    { k: 'tcolor', label: 'Title colour', type: 'color', v: '#f2f3ff' },
+    { k: 'ccolor', label: 'Counter colour', type: 'color', v: '#ffcf4d' },
+    { h: 'Position' },
+    { k: 'gy', label: 'Gift offset', type: 'range', min: -300, max: 300, unit: 'px', v: '0' },
+    { k: 'ty', label: 'Title offset', type: 'range', min: -300, max: 300, unit: 'px', v: '0' },
+    { k: 'cy', label: 'Counter offset', type: 'range', min: -300, max: 300, unit: 'px', v: '0' },
+    { h: 'Border & gift image' },
+    { k: 'border', label: 'Font border', type: 'check', v: '1' },
+    { k: 'bcolor', label: 'Border colour', type: 'color', v: '#080a18' },
+    { k: 'gift', label: 'Gift image visible', type: 'check', v: '1' },
+    { k: 'gop', label: 'Gift image opacity', type: 'range', min: 0, max: 100, unit: '%', v: '100' },
+    { h: 'Text effects' },
+    { k: 'tfx', label: 'Title effect', type: 'select', v: 'none', options: FX_OPTS },
+    { k: 'twave', label: 'Title wave animation', type: 'check', v: '0' },
+    { k: 'nfx', label: 'Counter effect', type: 'select', v: 'none', options: FX_OPTS },
+    { k: 'nwave', label: 'Counter wave animation', type: 'check', v: '0' },
+    { k: 'glow', label: 'Counter glow effect', type: 'check', v: '0' },
+    { h: 'Size' },
+    { k: 'zoom', label: 'Size', type: 'range', min: 10, max: 200, unit: '%', v: '100' },
+  ];
+}
 function jarSettings() {
   return [
     { h: 'Text' },
@@ -417,9 +446,9 @@ function topOpts(title, isGift) {
 }
 const OVERLAYS = [
   { id: 'counter', key: 'counter1', kind: 'counter', name: 'Gift Counter 1', icon: 'target', desc: 'Counts one gift this LIVE, with a goal if you want one.',
-    defaults: { gift: 'Rose', coins: 1, goal: 50, title: 'Rose Goal' }, opts: [] },
+    defaults: { gift: 'Rose', coins: 1, goal: 50, title: 'Rose Goal' }, opts: [], settings: counterSettings() },
   { id: 'counter', key: 'counter2', kind: 'counter', name: 'Gift Counter 2', icon: 'target', desc: 'Counts one gift this LIVE, with a goal if you want one.',
-    defaults: { gift: 'Galaxy', coins: 1000, goal: 0, title: 'Galaxies' }, opts: [] },
+    defaults: { gift: 'Galaxy', coins: 1000, goal: 0, title: 'Galaxies' }, opts: [], settings: counterSettings() },
   { id: 'coinjar', name: 'Coin Jar', icon: 'gift', desc: 'Gifts drop into a jar and pile up as your viewers send them.',
     opts: jarSettings().filter((f) => f.k).map((f) => ({ ...f, hidden: true })), settings: jarSettings(), actions: true, tall: true },
   { id: 'topgift', name: 'Top Gift', icon: 'gift', desc: 'The viewer who sent the biggest gift.',
@@ -537,8 +566,18 @@ function ovsFieldHtml(f, v) {
   if (f.type === 'check') return `<label class="toggle ovs-check"><input type="checkbox" data-ovs="${f.k}" ${String(v) === '1' ? 'checked' : ''}><span class="sw"></span><span>${esc(f.label)}</span></label>`;
   return `<label class="crow">${lab}<input class="ovs-text" data-ovs="${f.k}" value="${esc(v)}" ${f.type === 'number' ? 'inputmode="numeric"' : ''} placeholder="${esc(f.ph || '')}"></label>`;
 }
+function ovsVals(o) {
+  if (o.kind !== 'counter') return simpleOpts(o);
+  const d = {}; for (const f of o.settings) if (f.k) d[f.k] = f.v;
+  return { ...d, ...(counterPrefs(o).cs || {}) };
+}
+function ovsDefaults(o) {
+  const d = {};
+  if (o.kind === 'counter') { for (const f of o.settings) if (f.k) d[f.k] = f.v; } else for (const p of o.opts) d[p.k] = p.v;
+  return d;
+}
 function ovsRender() {
-  const { o } = ovsTarget, vals = simpleOpts(o);
+  const { o } = ovsTarget, vals = ovsVals(o);
   ovsModal.innerHTML = `<div class="modal glass cust-modal ovs-modal">
     <div class="modal-head"><h3>${esc(o.name)} settings</h3><button type="button" class="icon-btn" data-ovs-cancel>${icon('x')}</button></div>
     <div class="cust-body">
@@ -556,7 +595,7 @@ function ovsRender() {
 }
 function ovsSave(optsObj) {
   const { o, card } = ovsTarget, key = ovKey(o), all = state.settings.overlayPrefs || {};
-  state.settings.overlayPrefs = { ...all, [key]: { ...(all[key] || {}), opts: optsObj } };
+  state.settings.overlayPrefs = o.kind === 'counter' ? { ...all, [key]: { ...counterPrefs(o), cs: optsObj } } : { ...all, [key]: { ...(all[key] || {}), opts: optsObj } };
   clearTimeout(prefsTimer);
   prefsTimer = setTimeout(() => c1.settings.set({ overlayPrefs: state.settings.overlayPrefs }), 300);
   card.querySelector('[data-url]').value = ovUrl(o, card);
@@ -569,7 +608,7 @@ function ovsSave(optsObj) {
   }, 250);
 }
 function openOvSettings(o, card) {
-  ovsTarget = { o, card, before: JSON.stringify(simpleOpts(o)) };
+  ovsTarget = { o, card, before: JSON.stringify(ovsVals(o)) };
   ovsRender();
   ovsModal.classList.remove('hidden');
 }
@@ -578,13 +617,16 @@ ovsModal.addEventListener('input', (e) => {
   const v = f.type === 'checkbox' ? (f.checked ? '1' : '0') : f.value;
   const out = f.parentElement.querySelector('output');
   if (out) { const fd = ovsFields(ovsTarget.o).find((x) => x.k === f.dataset.ovs); out.textContent = v + ((fd && fd.unit) || ''); }
-  ovsSave({ ...simpleOpts(ovsTarget.o), [f.dataset.ovs]: v });
+  ovsSave({ ...ovsVals(ovsTarget.o), [f.dataset.ovs]: v });
 });
 ovsModal.addEventListener('change', (e) => { if (e.target.matches('select[data-ovs], input[type=checkbox][data-ovs]')) e.target.dispatchEvent(new Event('input', { bubbles: true })); });
 ovsModal.addEventListener('click', (e) => {
   if (!ovsTarget) return;
-  if (e.target.closest('[data-ovs-reset]')) { const d = {}; for (const p of ovsTarget.o.opts) d[p.k] = p.v; ovsSave(d); ovsRender(); }
-  if (e.target.closest('[data-ovs-test]')) { c1.tiktok.simulate('gift'); ovsModal.querySelector('iframe').src = ovUrl(ovsTarget.o, null, true); }
+  if (e.target.closest('[data-ovs-reset]')) { ovsSave(ovsDefaults(ovsTarget.o)); ovsRender(); }
+  if (e.target.closest('[data-ovs-test]')) {
+    if (ovsTarget.o.kind === 'counter') { const p = counterPrefs(ovsTarget.o); c1.tiktok.simulate('gift', p.gift, p.coins); } else c1.tiktok.simulate('gift');
+    ovsModal.querySelector('iframe').src = ovUrl(ovsTarget.o, null, true);
+  }
   if (e.target.closest('[data-ovs-cancel]')) { ovsSave(JSON.parse(ovsTarget.before)); ovsModal.classList.add('hidden'); }
   if (e.target.closest('[data-ovs-ok]')) { ovsModal.classList.add('hidden'); toast('Overlay settings saved'); }
 });
@@ -634,7 +676,7 @@ function folCardHtml(o) {
         <div class="url-row">
           <input readonly data-url value="${folUrl(o)}">
           <button class="icon-btn" data-copy title="Copy link">${icon('copy')}</button>
-
+          <button class="icon-btn" data-settings title="Settings">${icon('settings')}</button>
         </div>
         <div class="ov-actions">
           <button class="btn btn-ghost btn-sm" data-f-test>${icon('play')}Test</button>
@@ -837,6 +879,8 @@ addEventListener('resize', () => gsInput && gsRender());
 function counterUrl(o, local = false) {
   const p = counterPrefs(o);
   const q = new URLSearchParams({ gift: p.gift, coins: p.coins, goal: p.goal, title: p.title });
+  const cs = p.cs || {};
+  for (const f of o.settings || []) if (f.k && cs[f.k] != null && String(cs[f.k]) !== String(f.v)) q.set(f.k, cs[f.k]);
   if (!local) q.set('k', ovKey(o));
   if (!local && state.info.overlayBaseUrl && Number(state.info.overlayPort) !== 21213) q.set('port', state.info.overlayPort);
   return (local ? ovLocalBase() : ovBase()) + 'counter?' + q.toString();

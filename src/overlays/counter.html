@@ -23,6 +23,28 @@
   @keyframes float { 50% { transform: translateY(-6px) rotate(-3deg); } }
   @keyframes glow { 50% { opacity: .55; transform: scale(1.08); } }
   @keyframes bump { 40% { transform: scale(1.18); } }
+  /* ---- Settings (CreatorOne → Overlays → Gift Counter → Settings) ---- */
+  @font-face { font-family: 'Luckiest Guy'; src: url(fonts/luckiest-guy-latin-400-normal.woff2) format('woff2'); }
+  @font-face { font-family: 'Exo 2'; src: url(fonts/exo-2-latin-800-normal.woff2) format('woff2'); font-weight: 800; }
+  .w { zoom: var(--zoom, 1); font-family: var(--font, Sora), sans-serif; --ink: var(--bcolor, rgba(8, 10, 24, .85)); line-height: var(--lh, 1.15); letter-spacing: var(--ls, .01em); }
+  .title { font-size: calc(28px * var(--fs, 1)); color: var(--tcolor, #f2f3ff); transform: translateY(var(--ty, 0px)); }
+  .art { transform: translateY(var(--gy, 0px)); opacity: var(--gop, 1); }
+  .count { font-size: calc(34px * var(--fs, 1)); color: var(--ccolor, #ffcf4d); transform: translateY(var(--cy, 0px)); }
+  .bar { transform: translateY(var(--cy, 0px)); }
+  .no-border, .no-border * { text-shadow: none !important; }
+  .no-gift .art { display: none; }
+  .cglow .count { text-shadow: 0 0 .15em var(--ccolor, #ffcf4d), 0 0 .45em var(--ccolor, #ffcf4d), 0 3px 0 var(--ink) !important; }
+  .fx-glow { text-shadow: 0 0 .12em currentColor, 0 0 .35em currentColor, 0 3px 0 var(--ink) !important; }
+  .fx-shadow { text-shadow: 0 .07em 0 var(--ink), 0 .14em .25em rgba(0, 0, 0, .6) !important; }
+  .fx-rainbow, .fx-gradient { -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none !important; filter: drop-shadow(0 3px 0 var(--ink)) drop-shadow(2px 0 0 var(--ink)) drop-shadow(-2px 0 0 var(--ink)); }
+  .no-border .fx-rainbow, .no-border .fx-gradient { filter: none; }
+  .fx-rainbow { background-image: linear-gradient(90deg, #ff4f6d, #ffb347, #ffe14a, #4fe38a, #3ec5ff, #9b6bff, #ff4f6d); background-size: 200% 100%; animation: rainbow 3s linear infinite; }
+  .fx-gradient { background-image: linear-gradient(90deg, #ff4f9a, #b45cff, #25d4f4); }
+  @keyframes rainbow { to { background-position: -200% 0; } }
+  .wave .ch { display: inline-block; animation: wave 1.4s ease-in-out infinite; animation-delay: calc(var(--i) * 70ms); }
+  .wave .sp { display: inline-block; width: .3em; }
+  @keyframes wave { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-.14em); } }
+  .fx-rainbow.wave .ch, .fx-gradient.wave .ch { -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; background-image: inherit; background-size: inherit; }
   @keyframes fly { to { transform: translate(var(--x), var(--y)) rotate(540deg); opacity: 0; } }
 </style></head>
 <body>
@@ -41,7 +63,28 @@
   const goal = Math.max(0, CO.num('goal', 0));
   const key = giftName.toLowerCase();
   const w = document.getElementById('w');
-  document.getElementById('title').textContent = CO.str('title', giftName);
+  // settings from the link
+  const P = CO.params, r = document.documentElement.style, nv = (k, d) => { const v = Number(P.get(k)); return P.has(k) && Number.isFinite(v) ? v : d; };
+  const FONTS = { 'Luckiest Guy': "'Luckiest Guy'", 'Exo 2': "'Exo 2'", Sora: 'Sora', Inter: 'Inter' };
+  if (P.get('font')) r.setProperty('--font', FONTS[P.get('font')] || `'${P.get('font').replace(/'/g, '')}'`);
+  if (P.has('fsize')) r.setProperty('--fs', String(Math.max(.2, nv('fsize', 50) / 50)));
+  if (P.has('lh')) r.setProperty('--lh', String(.6 + nv('lh', 50) / 90));
+  if (P.has('ls')) r.setProperty('--ls', ((nv('ls', 50) - 50) * .006) + 'em');
+  for (const k of ['ty', 'gy', 'cy']) if (P.has(k)) r.setProperty('--' + k, nv(k, 0) + 'px');
+  for (const k of ['tcolor', 'ccolor', 'bcolor']) if (P.get(k)) r.setProperty('--' + k, P.get(k));
+  if (P.has('gop')) r.setProperty('--gop', String(Math.max(0, Math.min(100, nv('gop', 100))) / 100));
+  if (P.has('zoom')) r.setProperty('--zoom', String(Math.max(.1, Math.min(4, nv('zoom', 100) / 100))));
+  w.classList.toggle('no-border', P.get('border') === '0');
+  w.classList.toggle('no-gift', P.get('gift') === '0');
+  w.classList.toggle('cglow', P.get('glow') === '1');
+  const fx = (el, k, wk) => { const f = P.get(k); if (f && f !== 'none') el.classList.add('fx-' + f); if (P.get(wk) === '1') el.classList.add('wave'); };
+  fx(document.getElementById('title'), 'tfx', 'twave');
+  fx(document.getElementById('count'), 'nfx', 'nwave');
+  const text = (el, str) => {
+    if (!el.classList.contains('wave')) { el.textContent = str; return; }
+    el.innerHTML = [...String(str)].map((c, i) => (c === ' ' ? '<span class="sp"></span>' : `<span class="ch" style="--i:${i}">${CO.esc(c)}</span>`)).join('');
+  };
+  text(document.getElementById('title'), CO.str('title', giftName));
   w.classList.toggle('no-goal', !goal);
 
   CO.loadGifts().then((gifts) => {
@@ -53,7 +96,7 @@
   function set(n) {
     if (CO.preview && !n && goal) n = Math.round(goal * 0.4);
     const el = document.getElementById('count');
-    el.textContent = goal ? `${CO.fmt(n)} / ${CO.fmt(goal)}` : CO.fmt(n);
+    text(el, goal ? `${CO.fmt(n)} / ${CO.fmt(goal)}` : CO.fmt(n));
     document.getElementById('fill').style.width = goal ? Math.min(100, (n / goal) * 100) + '%' : '0';
     const done = goal && n >= goal;
     if (last >= 0 && n > last) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
