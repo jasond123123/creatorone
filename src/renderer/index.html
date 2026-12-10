@@ -88,6 +88,7 @@
     <nav class="rail">
       <button class="rail-btn active" data-nav="home"><i data-icon="home"></i><span>Home</span></button>
       <button class="rail-btn" data-nav="live"><i data-icon="radio"></i><span>LIVE</span></button>
+      <button class="rail-btn" data-nav="streams"><i data-icon="clock"></i><span>Streams</span></button>
       <button class="rail-btn" data-nav="overlays"><i data-icon="layers"></i><span>Overlays</span></button>
       <button class="rail-btn" data-nav="library"><i data-icon="gamepad"></i><span>Library</span><em id="lib-count" class="rail-badge hidden">0</em></button>
       <button class="rail-btn" data-nav="sounds"><i data-icon="volume"></i><span>Sounds</span></button>
@@ -220,19 +221,22 @@
           </div>
         </div>
 
-        <section class="past">
-          <div class="card-head past-head">
-            <div>
-              <h3>Past LIVEs</h3>
-              <div class="muted tiny" id="past-summary"></div>
-            </div>
-            <div class="chips" id="past-filter">
-              <button class="chip active" data-pf="month">This month</button>
-              <button class="chip" data-pf="all">All time</button>
-            </div>
+      </section>
+
+      <!-- STREAMS (past LIVEs) -->
+      <section class="page" data-page="streams">
+        <div class="page-head past-head">
+          <div>
+            <div class="eyebrow">History</div>
+            <h1>Streams</h1>
+            <p class="muted" id="past-summary"></p>
           </div>
-          <div class="past-list" id="past-list"></div>
-        </section>
+          <div class="chips" id="past-filter">
+            <button class="chip active" data-pf="month">This month</button>
+            <button class="chip" data-pf="all">All time</button>
+          </div>
+        </div>
+        <div class="past-list" id="past-list"></div>
       </section>
 
       <!-- OVERLAYS -->
