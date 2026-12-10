@@ -842,3 +842,5 @@ input::placeholder { color: var(--faint); }
 .report-body > label:not(.toggle) { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
 .report-body textarea { resize: vertical; min-height: 110px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--text); padding: 10px 12px; font: 500 13.5px Inter, sans-serif; outline: none; }
 .report-body textarea:focus { border-color: rgba(124,92,255,.6); }
+.snd-res [data-p-test] svg { width: 14px; height: 14px; }
+.snd-res.playing [data-p-test] { border-color: var(--teal); color: var(--teal); }

@@ -202,7 +202,7 @@
   document.body.appendChild(pick);
   const res = pick.querySelector('.snd-results'), pin = pick.querySelector('input'), pstat = pick.querySelector('[data-p-status]');
   let pickFor = null, pq = '', ppage = 1, pmore = false, pbusy = false, preview = null, ptimer = 0;
-  function stopPreview() { if (preview) { preview.pause(); preview = null; } res.querySelectorAll('.playing').forEach((x) => x.classList.remove('playing')); }
+  function stopPreview() { if (preview) { preview.pause(); preview = null; } res.querySelectorAll('.playing').forEach((x) => { x.classList.remove('playing'); const t = x.querySelector('[data-p-test] span'); if (t) t.textContent = 'Test'; }); }
   async function loadSounds(reset) {
     if (pbusy) return; pbusy = true;
     if (reset) { ppage = 1; res.innerHTML = '<div class="muted snd-load">Loading sounds…</div>'; }
@@ -214,6 +214,7 @@
         <div class="snd-res" data-url="${esc(s.url)}" data-name="${esc(s.name)}">
           <button class="snd-btn" data-p-prev title="Listen" style="--c:${esc(s.color || '#7c5cff')}">${icon('play')}</button>
           <span class="nm">${esc(s.name)}</span>
+          <button class="btn btn-ghost btn-sm" data-p-test>${icon('play')}<span>Test</span></button>
           <button class="btn btn-primary btn-sm" data-p-use>Use</button>
         </div>`).join(''));
       if (!res.children.length) res.innerHTML = '<div class="muted snd-load">No sounds found. Try another word.</div>';
@@ -234,11 +235,11 @@
     if (e.target === pick || e.target.closest('[data-p-close]')) { stopPreview(); pick.classList.add('hidden'); return; }
     if (e.target.closest('[data-p-more]')) { ppage++; loadSounds(false); return; }
     const r = e.target.closest('.snd-res'); if (!r) return;
-    if (e.target.closest('[data-p-prev]')) {
+    if (e.target.closest('[data-p-prev], [data-p-test]')) {
       const was = r.classList.contains('playing');
       stopPreview(); if (was) return;
-      preview = new Audio(r.dataset.url); preview.volume = 0.8;
-      r.classList.add('playing'); preview.addEventListener('ended', stopPreview); preview.play().catch(stopPreview);
+      preview = new Audio(r.dataset.url); preview.volume = Math.max(0, Math.min(1, ((item(pickFor)?.vol) ?? 80) / 100)); // same volume as this alert
+      r.classList.add('playing'); const tl = r.querySelector('[data-p-test] span'); if (tl) tl.textContent = 'Stop'; preview.addEventListener('ended', stopPreview); preview.play().catch(stopPreview);
     }
     if (e.target.closest('[data-p-use]')) {
       const b = e.target.closest('[data-p-use]'); b.disabled = true; b.textContent = 'Saving…';
