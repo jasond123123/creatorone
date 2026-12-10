@@ -91,7 +91,7 @@ window.TUTORIALS = [
       { t: 'Pee when you’re full', d: 'When the bladder bar is full you can’t drink. Walk into the blue porta potty, look at the hole and hold E.' },
       { t: 'Collect treasure', d: 'Treasure washes up on the beach as the sea goes down. Look at it and press E to put it in your bag.' },
       { t: 'Trade at the Sip Shop', d: 'Press E at the merchant. Sell your bag, then buy better straws and upgrades like Suction Power, Iron Bladder and Quick Flush.' },
-      { t: 'Viewers fight back', d: 'Gifts ADD water. Helper gifts (Rose by default) drink for you. Change them in the game’s Settings.' },
+      { t: 'Gift events', d: 'Press Gift events on the game to choose which gift does what: add water, lock the porta-potty, jail, blindness, reset… or help you with turbo sips, treasure drops and saves.' },
     ],
   },
   {

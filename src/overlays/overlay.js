@@ -26,7 +26,7 @@
   // Live settings: links carry ?k=<overlay>. When the settings for that overlay change in CreatorOne,
   // the page reloads itself with the new settings, so links added to TikTok LIVE Studio never need re-copying.
   const myKey = params.get('k');
-  const KEEP = ['k', 'preview', 'port'];
+  const KEEP = ['k', 'preview', 'port', 'reset', 'debug'];
   const norm = (sp) => { const a = []; sp.forEach((v, k) => { if (!KEEP.includes(k)) a.push([k, v]); }); a.sort((x, y) => (x[0] + '=' + x[1]).localeCompare(y[0] + '=' + y[1])); return new URLSearchParams(a).toString(); };
   function applyConfig(links) {
     if (!myKey || !links || typeof links[myKey] !== 'string') return;

@@ -511,11 +511,13 @@ function gsRender() {
   gsPop.style.top = (r.top - h - 6 < 8 ? r.bottom + 6 : r.top - h - 6) + 'px'; // above the box (below if no room)
 }
 function gsClose(revert = true) {
+  if (gsInput && revert && gsInput.closest('[data-ev]')) { const row = gsInput.closest('[data-ev]'); const v = gameCfg(gevGame.id).events[row.dataset.ev] || ''; gsInput.value = v; gsPop.classList.add('hidden'); gsInput = null; return; }
   if (gsInput && revert) { const card = gsInput.closest('[data-kind=counter]'); const o = OVERLAYS.find((x) => x.key === card.dataset.ov); gsInput.value = counterPrefs(o).gift; }
   gsPop.classList.add('hidden'); gsInput = null;
 }
 function gsPick(g) {
   const input = gsInput; if (!input || !g) return;
+  if (input.closest('[data-ev]')) { gsPop.classList.add('hidden'); gsInput = null; evSet(input.closest('[data-ev]'), g.name); return; }
   const card = input.closest('[data-kind=counter]');
   const o = OVERLAYS.find((x) => x.key === card.dataset.ov);
   const p = counterPrefs(o);
@@ -545,6 +547,7 @@ document.addEventListener('keydown', (e) => {
 gsPop.addEventListener('mousedown', (e) => { e.preventDefault(); const b = e.target.closest('[data-gi]'); if (b) gsPick(gsItems[Number(b.dataset.gi)]); });
 document.addEventListener('mousedown', (e) => { if (gsInput && !e.target.closest('.gift-search') && !e.target.closest('.gs-pop')) gsClose(); });
 document.querySelector('.content').addEventListener('scroll', () => gsInput && gsRender(), true);
+document.addEventListener('scroll', (e) => { if (gsInput && e.target.closest?.('.gev-cols')) gsRender(); }, true);
 addEventListener('resize', () => gsInput && gsRender());
 
 function counterUrl(o, local = false) {
@@ -641,6 +644,7 @@ function syncLinks() {
       u.searchParams.delete('preview');
       links[ovKey(o)] = u.searchParams.toString();
     }
+    for (const g of LIVE_GAMES.filter((x) => x.ready)) links['game-' + g.id] = new URLSearchParams(gameQuery(g.id)).toString();
     state.settings.overlayLinks = links;
     c1.settings.set({ overlayLinks: links });
   }, 250);
@@ -1255,7 +1259,7 @@ $('#tut-detail').addEventListener('click', (e) => {
 /* ================= LIVE games (placeholders for now) ================= */
 const LIVE_GAMES = [
   { id: 'drink-ocean', name: 'Drink the Ocean', emoji: '\u{1F30A}', extra: '\u{1F964}', c1: '#0b6bd3', c2: '#00d4ff', ready: true,
-    desc: 'Drink the ocean through a straw in first person. Collect treasure, trade at the Sip Shop and use the porta potty when you’re full. Gifts add water!' },
+    desc: 'Drink a whole lagoon dry with a straw. Your chat pours the water back in, fills your bladder, locks the porta-potties and resets the level.' },
   { id: 'clear-snow', name: 'Clear the Snow', emoji: '\u2744\uFE0F', extra: '\u26C4', c1: '#5b7cff', c2: '#c9e6ff',
     desc: 'Shovel away the snow until the screen is clear.' },
   { id: 'cut-grass', name: 'Cut the Grass', emoji: '\u{1F33F}', extra: '\u{1F69C}', c1: '#1f9d4c', c2: '#9be15d',
@@ -1263,22 +1267,50 @@ const LIVE_GAMES = [
   { id: 'ball-pit', name: 'Clean the Ball Pit', emoji: '\u{1F534}', extra: '\u{1F7E1}', c1: '#ff4f9a', c2: '#ffb547',
     desc: 'Clear every last ball out of the ball pit.' },
 ];
+/* gift events per game: which gift triggers what */
+const GAME_EVENTS = {
+  'drink-ocean': [
+    { k: 'add', bad: 1, em: '💦', n: 'Add water', d: 'Pours 4,000 L back into the ocean', gift: 'Doughnut' },
+    { k: 'fill', bad: 1, em: '💧', n: 'Fill bladder', d: 'Bladder full straight away', gift: 'Perfume' },
+    { k: 'tiny', bad: 1, em: '🤏', n: 'Tiny bladder', d: 'Bladder holds half for 30s', gift: 'Rosa' },
+    { k: 'lock', bad: 1, em: '🔒', n: 'Lock porta-potties', d: 'Door shut for 30s, no peeing', gift: 'Hand Hearts' },
+    { k: 'slow', bad: 1, em: '🐢', n: 'Slow sips', d: 'Drinks 3× slower for 30s', gift: 'Ice Cream Cone' },
+    { k: 'downgrade', bad: 1, em: '⬇️', n: 'Downgrade straw', d: 'One straw worse for 60s', gift: 'Confetti' },
+    { k: 'reset', bad: 1, em: '🔄', n: 'Reset', d: 'Water back to full (or the last Save)', gift: 'Galaxy' },
+    { k: 'fullreset', bad: 1, em: '💥', n: 'Full reset', d: 'Everything back to the start: water, money, straws, upgrades', gift: 'TikTok Universe' },
+    { k: 'jail', bad: 1, em: '⛓️', n: 'Jail', d: 'Locked in a cage for 20s: can’t move or drink', gift: 'Corgi' },
+    { k: 'blind', bad: 1, em: '🙈', n: 'Blindness', d: 'Screen goes dark for 12s', gift: 'Sunglasses' },
+    { k: 'drink', bad: 0, em: '🥤', n: 'Drink water', d: 'Drinks 4,000 L for you', gift: 'Rose' },
+    { k: 'empty', bad: 0, em: '🚽', n: 'Empty bladder', d: 'Bladder empty straight away', gift: 'TikTok' },
+    { k: 'bigger', bad: 0, em: '🫙', n: 'Bigger bladder', d: 'Bladder holds double for 60s', gift: 'Finger Heart' },
+    { k: 'unlock', bad: 0, em: '🔓', n: 'Unlock porta-potties', d: 'Opens a locked porta-potty', gift: 'Cap' },
+    { k: 'turbo', bad: 0, em: '⚡', n: 'Turbo sips', d: 'Drinks 3× faster for 30s', gift: 'GG' },
+    { k: 'upgrade', bad: 0, em: '⬆️', n: 'Upgrade straw', d: 'One straw better for 60s', gift: 'Money Gun' },
+    { k: 'treasure', bad: 0, em: '💎', n: 'Treasure drop', d: '3 treasures land next to you', gift: 'Friendship Necklace' },
+    { k: 'unjail', bad: 0, em: '🗝️', n: 'Unjail', d: 'Breaks you out of jail', gift: 'Hat and Mustache' },
+    { k: 'save', bad: 0, em: '💾', n: 'Save', d: 'Checkpoint: a Reset only goes back to here', gift: 'Swan' },
+  ],
+};
 function gameCfg(id) {
   const all = state.settings.gamePrefs || {};
-  return { helpers: 'Rose, TikTok, Heart Me', lpc: 400, hpc: 1500, ...(all[id] || {}) };
+  const saved = all[id] || {};
+  const events = {};
+  for (const ev of GAME_EVENTS[id] || []) events[ev.k] = saved.events && ev.k in saved.events ? saved.events[ev.k] : ev.gift;
+  return { ...saved, events };
 }
 function saveGameCfg(id, cfg) {
   state.settings.gamePrefs = { ...(state.settings.gamePrefs || {}), [id]: cfg };
   c1.settings.set({ gamePrefs: state.settings.gamePrefs });
+  syncLinks(); // an open game window picks the new gifts up by itself
 }
 function gameQuery(id, extra = {}) {
   const g = gameCfg(id);
-  return { helpers: g.helpers.split(',').map((x) => x.trim()).filter(Boolean).join(','), lpc: g.lpc, hpc: g.hpc, ...extra };
+  const ev = Object.entries(g.events).filter(([, gift]) => gift).map(([k, gift]) => `${k}:${gift}`).join('|');
+  return { ev, ...extra };
 }
 function renderLiveGames() {
   $('#live-games-count').textContent = LIVE_GAMES.length;
   $('#lg-grid').innerHTML = LIVE_GAMES.map((g) => {
-    const cfg = gameCfg(g.id);
     return `
     <div class="lg-card ${g.ready ? 'ready' : ''}" data-game="${g.id}" style="--c1:${g.c1};--c2:${g.c2}">
       <div class="lg-art">
@@ -1290,21 +1322,8 @@ function renderLiveGames() {
         <p class="muted">${esc(g.desc)}</p>
         <div class="lg-actions">
           <button class="btn btn-primary btn-sm" data-gplay ${g.ready ? '' : 'disabled'}>${icon('play')}Play</button>
-          <button class="btn btn-ghost btn-sm" data-gset ${g.ready ? '' : 'disabled'}>${icon('settings')}Settings</button>
+          <button class="btn btn-ghost btn-sm" data-gset ${g.ready ? '' : 'disabled'}>${icon('gift')}Gift events</button>
         </div>
-        ${g.ready ? `<div class="lg-settings hidden">
-          <label class="field"><span>Helper gifts <em class="muted">(these drink for you)</em></span><input data-gc="helpers" value="${esc(cfg.helpers)}" placeholder="Rose, TikTok"></label>
-          <div class="lg-row">
-            <label class="field"><span>Water per coin</span><input data-gc="lpc" value="${esc(cfg.lpc)}" inputmode="numeric"></label>
-            <label class="field"><span>Helper drinks per coin</span><input data-gc="hpc" value="${esc(cfg.hpc)}" inputmode="numeric"></label>
-          </div>
-          <div class="lg-row btns">
-            <button class="btn btn-ghost btn-sm" data-gtest="troll">${icon('gift')}Test gift</button>
-            <button class="btn btn-ghost btn-sm" data-gtest="help">${icon('heart')}Test helper</button>
-            <button class="btn btn-ghost btn-sm danger-text" data-greset>${icon('refresh')}Restart game</button>
-          </div>
-          <p class="muted tiny">Opens fullscreen (F11 to switch). In TikTok LIVE Studio: Add Source \u2192 Window Capture \u2192 pick \u201cCreatorOne - ${esc(g.name)}\u201d.</p>
-        </div>` : ''}
       </div>
     </div>`;
   }).join('');
@@ -1313,31 +1332,69 @@ $('#lg-grid').addEventListener('click', async (e) => {
   const card = e.target.closest('[data-game]');
   if (!card) return;
   const g = LIVE_GAMES.find((x) => x.id === card.dataset.game);
-  if (e.target.closest('[data-gplay]')) { await c1.game.open({ id: g.id, title: g.name, query: gameQuery(g.id) }); toast(`${g.name} opened fullscreen. Press Esc for the menu, F11 to leave fullscreen.`); }
-  if (e.target.closest('[data-gset]')) card.querySelector('.lg-settings')?.classList.toggle('hidden');
-  const tb = e.target.closest('[data-gtest]');
-  if (tb) {
-    const helpers = gameCfg(g.id).helpers.split(',').map((x) => x.trim()).filter(Boolean);
-    if (tb.dataset.gtest === 'help') c1.tiktok.simulate('gift', helpers[0] || 'Rose');
-    else c1.tiktok.simulate('gift', ['Doughnut', 'Perfume', 'Hand Hearts', 'Galaxy'][Math.floor(Math.random() * 4)]);
+  if (e.target.closest('[data-gplay]')) { await c1.game.open({ id: g.id, title: g.name, query: gameQuery(g.id, { k: 'game-' + g.id }) }); toast(`${g.name} opened fullscreen. Press Esc for the menu, F11 to leave fullscreen.`); }
+  if (e.target.closest('[data-gset]')) openGameEvents(g);
+});
+/* ---- Gift events window ---- */
+const gevModal = document.createElement('div');
+gevModal.className = 'modal-back hidden'; gevModal.id = 'gev-modal';
+document.body.appendChild(gevModal);
+let gevGame = null;
+function gevRow(ev, gift) {
+  const g = findGift(gift);
+  return `<div class="gev-row" data-ev="${ev.k}">
+    <div class="gev-name"><span class="gev-em">${ev.em}</span><div><b>${esc(ev.n)}</b><small>${esc(ev.d)}</small></div></div>
+    <div class="gift-search">
+      <span class="gs-icon" data-gs-icon>${gift ? giftIconHtml({ gift }) : '–'}</span>
+      <input data-gs value="${esc(gift)}" placeholder="No gift" autocomplete="off" spellcheck="false">
+      <span class="gs-coins">${g ? `${icon('coin', 14)}${fmt(g.coins)}` : ''}</span>
+    </div>
+    <button class="icon-btn" data-ev-clear title="No gift">${icon('x')}</button>
+    <button class="icon-btn" data-ev-test title="Test this event" ${gift ? '' : 'disabled'}>${icon('play')}</button>
+  </div>`;
+}
+function openGameEvents(g) {
+  gevGame = g;
+  const cfg = gameCfg(g.id), evs = GAME_EVENTS[g.id] || [];
+  const col = (bad) => evs.filter((e) => !!e.bad === bad).map((e) => gevRow(e, cfg.events[e.k])).join('');
+  gevModal.innerHTML = `<div class="modal glass gev-modal">
+    <div class="modal-head"><h3>${esc(g.name)} · Gift events</h3><button type="button" class="icon-btn" data-close-gev>${icon('x')}</button></div>
+    <p class="muted gev-intro">${esc(g.desc)} Pick which gift sets off each event. A gift streak sets it off once per gift.</p>
+    <div class="gev-cols">
+      <div class="gev-col bad"><h4>Makes it harder</h4>${col(true)}</div>
+      <div class="gev-col good"><h4>Helps you</h4>${col(false)}</div>
+    </div>
+    <div class="modal-foot">
+      <span class="muted tiny">Changes show up in the open game straight away.</span>
+      <div class="spacer"></div>
+      <button type="button" class="btn btn-ghost danger-text" data-greset>${icon('refresh')}Restart game</button>
+      <button type="button" class="btn btn-primary" data-close-gev>Done</button>
+    </div>
+  </div>`;
+  gevModal.classList.remove('hidden');
+}
+function evSet(row, gift) {
+  const cfg = gameCfg(gevGame.id);
+  cfg.events[row.dataset.ev] = gift;
+  saveGameCfg(gevGame.id, cfg);
+  const ev = GAME_EVENTS[gevGame.id].find((e) => e.k === row.dataset.ev);
+  row.outerHTML = gevRow(ev, gift);
+}
+gevModal.addEventListener('click', async (e) => {
+  if (e.target === gevModal || e.target.closest('[data-close-gev]')) { gevModal.classList.add('hidden'); return; }
+  const row = e.target.closest('[data-ev]');
+  if (row && e.target.closest('[data-ev-clear]')) evSet(row, '');
+  if (row && e.target.closest('[data-ev-test]')) {
+    const gift = gameCfg(gevGame.id).events[row.dataset.ev];
+    if (gift) { const g = findGift(gift); c1.tiktok.simulate('gift', g ? g.name : gift, g ? g.coins : 1); toast(`Sent a test ${gift}`); }
   }
   const rb = e.target.closest('[data-greset]');
   if (rb) {
     if (rb.dataset.confirm !== '1') { rb.dataset.confirm = '1'; rb.lastChild.textContent = 'Click again to restart'; setTimeout(() => { rb.dataset.confirm = ''; rb.lastChild.textContent = 'Restart game'; }, 3000); return; }
     rb.dataset.confirm = ''; rb.lastChild.textContent = 'Restart game';
-    await c1.game.open({ id: g.id, title: g.name, query: gameQuery(g.id, { reset: Date.now() }) });
-    toast(`${g.name} restarted from Ocean 1`);
+    await c1.game.open({ id: gevGame.id, title: gevGame.name, query: gameQuery(gevGame.id, { k: 'game-' + gevGame.id, reset: Date.now() }) });
+    toast(`${gevGame.name} restarted`);
   }
-});
-$('#lg-grid').addEventListener('change', (e) => {
-  const inp = e.target.closest('[data-gc]');
-  if (!inp) return;
-  const id = e.target.closest('[data-game]').dataset.game;
-  const cfg = gameCfg(id);
-  const k = inp.dataset.gc;
-  cfg[k] = k === 'helpers' ? inp.value : Math.max(1, Number(String(inp.value).replace(/\D/g, '')) || 1);
-  saveGameCfg(id, cfg);
-  toast('Game settings saved. Press Play to apply.');
 });
 renderLiveGames();
 $('#lib-tabs').addEventListener('click', (e) => {

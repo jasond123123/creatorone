@@ -135,6 +135,24 @@
   .kk { display: flex; gap: 3px; justify-content: flex-end; }
   .kk b { background: var(--navy); color: #fff; font: 800 10px Sora, sans-serif; padding: 3px 6px; border-radius: 2px; min-width: 18px; text-align: center; }
 
+  /* gift events */
+  #fx { top: 118px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; max-width: 46vw; }
+  .chip { display: flex; align-items: center; gap: 6px; background: #fff; border: 2px solid var(--navy); border-radius: 5px; padding: 3px 9px 3px 6px; font-size: 15px; box-shadow: 0 3px 0 var(--navy2); }
+  .chip.bad { border-color: var(--red); color: #b4232a; box-shadow: 0 3px 0 #9b1c22; }
+  .chip.good { border-color: #1f9b45; color: #157a35; box-shadow: 0 3px 0 #136b2d; }
+  .chip b { font-family: Sora, sans-serif; font-weight: 800; font-size: 13px; opacity: .8; }
+  #banner { top: 40%; left: 50%; transform: translate(-50%, -50%); text-align: center; color: #fff; display: none; white-space: nowrap; }
+  #banner.show { display: block; animation: bpop .45s cubic-bezier(.2,1.6,.4,1); }
+  #banner .bt { font-size: clamp(34px, 3.6vw, 66px); line-height: 1; text-shadow: 0 5px 0 var(--c, var(--navy2)), 3px 0 0 var(--c, var(--navy2)), -3px 0 0 var(--c, var(--navy2)), 0 -3px 0 var(--c, var(--navy2)), 0 12px 24px rgba(0,0,0,.35); }
+  #banner .bw { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; background: #fff; color: var(--navy); border: 3px solid var(--c, var(--navy)); border-radius: 6px; padding: 4px 12px 4px 6px; font-size: 18px; }
+  #banner .bw img { width: 30px; height: 30px; object-fit: contain; }
+  #banner .bw .av { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; background: var(--navy); color: #fff; display: grid; place-items: center; font-size: 13px; }
+  #banner.bad { --c: #9b1c22; } #banner.good { --c: #136b2d; }
+  @keyframes bpop { from { transform: translate(-50%, -50%) scale(.4); opacity: 0; } }
+  #blind { position: fixed; inset: 0; z-index: 1; pointer-events: none; display: none; background: radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 0, rgba(0,0,0,0) 70px, rgba(0,0,0,.97) 150px); }
+  #blind.show { display: block; animation: blink 2.4s ease-in-out infinite; }
+  @keyframes blink { 50% { background: radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 0, rgba(0,0,0,0) 40px, rgba(0,0,0,.98) 110px); } }
+  #helpline img { width: 22px; height: 22px; object-fit: contain; vertical-align: -6px; margin: 0 2px; }
   #win { inset: 0; display: none; place-content: center; text-align: center; z-index: 6; background: radial-gradient(circle, rgba(23,72,156,.25), rgba(10,30,70,.7)); color: #fff; }
   #win.show { display: grid; }
   #win .big { font-size: 120px; line-height: .95; text-shadow: 0 6px 0 var(--navy2); }
@@ -164,7 +182,10 @@
 <div id="peebar" class="hud"><i id="peefill"></i></div>
 <div id="bubble" class="sb"></div>
 <div id="keys" class="hud lg"><div><span>INTERACT</span><span class="k">E</span></div><div><span>RUN</span><span class="k">SHIFT</span></div></div>
-<div id="helpline" class="hud sb">🎁 Gifts add water · <span id="helpGifts">Rose</span> helps you drink</div>
+<div id="helpline" class="hud sb"></div>
+<div id="fx" class="hud lg"></div>
+<div id="banner" class="hud lg"><div class="bt" id="bt"></div><div class="bw sb" id="bw"></div></div>
+<div id="blind"></div>
 
 <div id="shop">
   <div class="sh-head">
@@ -220,10 +241,36 @@ const $ = (id) => document.getElementById(id);
 
 /* ================= settings from the link ================= */
 const P = CO.params;
-const LPC = Math.max(1, CO.num('lpc', 400));    // litres added per coin by normal gifts
-const HPC = Math.max(1, CO.num('hpc', 1500));   // litres drunk per coin by helper gifts
-const HELPERS = (P.get('helpers') || 'Rose,TikTok,Heart Me').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-$('helpGifts').textContent = HELPERS.length ? HELPERS.map((h) => h.replace(/\b\w/g, (c) => c.toUpperCase())).join(', ') : 'No gift';
+// gift events: ev=add:Doughnut|drink:Rose|...  (set in CreatorOne → Library → Drink the Ocean → Settings)
+const EVENTS = {
+  add:       { n: 'Add water',          em: '💦', bad: true,  big: 'WATER ADDED!' },
+  fill:      { n: 'Fill bladder',       em: '💧', bad: true,  big: 'BLADDER FILLED!' },
+  tiny:      { n: 'Tiny bladder',       em: '🤏', bad: true,  big: 'TINY BLADDER!', dur: 30 },
+  lock:      { n: 'Porta-potty locked', em: '🔒', bad: true,  big: 'PORTA-POTTY LOCKED!', dur: 30 },
+  slow:      { n: 'Slow sips',          em: '🐢', bad: true,  big: 'SLOW SIPS!', dur: 30 },
+  downgrade: { n: 'Worse straw',        em: '⬇️', bad: true,  big: 'STRAW DOWNGRADED!', dur: 60 },
+  reset:     { n: 'Reset',              em: '🔄', bad: true,  big: 'LEVEL RESET!' },
+  fullreset: { n: 'Full reset',         em: '💥', bad: true,  big: 'FULL RESET!' },
+  jail:      { n: 'Jail',               em: '⛓️', bad: true,  big: 'JAILED!', dur: 20 },
+  blind:     { n: 'Blindness',          em: '🙈', bad: true,  big: 'BLINDED!', dur: 12 },
+  drink:     { n: 'Drink water',        em: '🥤', bad: false, big: 'GULP!' },
+  empty:     { n: 'Empty bladder',      em: '🚽', bad: false, big: 'BLADDER EMPTIED!' },
+  bigger:    { n: 'Bigger bladder',     em: '🫙', bad: false, big: 'BIGGER BLADDER!', dur: 60 },
+  unlock:    { n: 'Unlock porta-potty', em: '🔓', bad: false, big: 'PORTA-POTTY UNLOCKED!' },
+  turbo:     { n: 'Turbo sips',         em: '⚡', bad: false, big: 'TURBO SIPS!', dur: 30 },
+  upgrade:   { n: 'Better straw',       em: '⬆️', bad: false, big: 'STRAW UPGRADED!', dur: 60 },
+  treasure:  { n: 'Treasure drop',      em: '💎', bad: false, big: 'TREASURE DROP!' },
+  unjail:    { n: 'Unjail',             em: '🗝️', bad: false, big: 'FREED!' },
+  save:      { n: 'Save',               em: '💾', bad: false, big: 'PROGRESS SAVED!' },
+};
+const WATER_PER_GIFT = Math.max(1, CO.num('wpg', 4000));
+const GIFT_EVENTS = {}; // gift name (lower case) -> [event keys]
+for (const part of (P.get('ev') || '').split('|')) {
+  const i = part.indexOf(':'); if (i < 1) continue;
+  const k = part.slice(0, i).trim(), g = part.slice(i + 1).trim().toLowerCase();
+  if (!EVENTS[k] || !g) continue;
+  (GIFT_EVENTS[g] = GIFT_EVENTS[g] || []).push(k);
+}
 
 /* ================= balance ================= */
 const OCEAN_L = 400000, SEA_DEPTH = 26;          // litres in the whole ocean, metres from full to empty
@@ -263,7 +310,7 @@ const fmt = (n) => (n >= 1e9 ? (n / 1e9).toFixed(1) + 'B' : n >= 1e6 ? (n / 1e6)
 
 /* ================= saved progress ================= */
 const KEY = 'c1-drink-ocean-v2';
-const fresh = () => ({ water: OCEAN_L, money: 0, straw: 0, owned: 1, up: {}, held: 0, bag: [], ocean: 1, sens: 1 });
+const fresh = () => ({ water: OCEAN_L, money: 0, straw: 0, owned: 1, up: {}, held: 0, bag: [], ocean: 1, sens: 1, save: null });
 let S = null;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch {}
 const resetTok = P.get('reset');
@@ -274,10 +321,13 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 setInterval(save, 2000);
 
 const drainedPct = () => Math.max(0, (1 - S.water / OCEAN_L) * 100);
+const FX = {};   // event key -> ends at (ms)
+const fxOn = (k) => (FX[k] || 0) > Date.now();
+const strawNow = () => Math.max(0, Math.min(STRAWS.length - 1, S.straw + (fxOn('upgrade') ? 1 : 0) - (fxOn('downgrade') ? 1 : 0)));
 const upCost = (u) => Math.round(u.base * Math.pow(u.g, S.up[u.k]));
-const drinkRate = () => 30 * STRAWS[S.straw].mult * (1 + 0.2 * S.up.power) * (1 + 0.15 * S.up.diam);
-const reach = () => STRAWS[S.straw].reach + S.up.range;
-const bladderCap = () => 400 * Math.pow(1.4, S.up.iron);
+const drinkRate = () => 30 * STRAWS[strawNow()].mult * (1 + 0.2 * S.up.power) * (1 + 0.15 * S.up.diam) * (fxOn('slow') ? 1 / 3 : 1) * (fxOn('turbo') ? 3 : 1);
+const reach = () => STRAWS[strawNow()].reach + S.up.range;
+const bladderCap = () => 400 * Math.pow(1.4, S.up.iron) * (fxOn('tiny') ? 0.5 : 1) * (fxOn('bigger') ? 2 : 1);
 const bagCap = () => 16 + 4 * S.up.bag;
 const flushRate = () => (bladderCap() / 4) * (1 + 0.5 * S.up.flush);
 const walkSpeed = () => 4.6 * (1 + 0.1 * S.up.speed);
@@ -513,7 +563,7 @@ const HOLE = new THREE.Vector3();
   const doorG = new THREE.Group(); doorG.position.set(D / 2, 0, W / 2 - 0.25);
   const door = mesh(new THREE.BoxGeometry(0.06, H - 0.4, W - 0.5), wall, 0, (H - 0.4) / 2 + 0.03, -(W - 0.5) / 2); doorG.add(door);
   doorG.add(mesh(new THREE.BoxGeometry(0.1, 0.06, 0.2), toon('#cfd6de'), 0.06, 1.2, -(W - 0.5) + 0.2, false));
-  doorG.rotation.y = -1.9; g.add(doorG);
+  doorG.rotation.y = -1.9; g.add(doorG); POTTY.door = doorG;
   const sign = mesh(new THREE.PlaneGeometry(0.8, 0.32), new THREE.MeshBasicMaterial({ map: canvasTex(200, 80, (x, w, h) => { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.fillStyle = '#17489c'; x.font = '52px "Luckiest Guy"'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('W.C.', w / 2, h / 2 + 4); }) }), D / 2 + 0.05, H - 0.17, 0, false);
   sign.rotation.y = Math.PI / 2; g.add(sign);
   scene.add(g);
@@ -526,6 +576,7 @@ const HOLE = new THREE.Vector3();
   const hx = X1, hz = Z1 - 0.25, dl = W - 0.5, ang = 1.9;
   const ex = hx + Math.sin(ang) * dl, ez = hz - Math.cos(ang) * dl;
   circles.push({ x: (hx + ex) / 2, z: (hz + ez) / 2, r: 0.3 }, { x: ex, z: ez, r: 0.2 });
+  POTTY.lockBox = { x0: X1 - 0.08, x1: X1 + 0.08, z0: Z0, z1: Z1 };
 }
 const insidePotty = () => player.x > POTTY.x0 && player.x < POTTY.x1 + 0.1 && player.z > POTTY.z0 && player.z < POTTY.z1;
 
@@ -651,7 +702,7 @@ const HAND_TIP = new THREE.Object3D(); HAND_TIP.position.set(-0.04, 0.1, -0.1); 
 let idleStraw = null;
 function buildIdleStraw() {
   if (idleStraw) { arm.remove(idleStraw); idleStraw.geometry.dispose(); }
-  const r = STRAWS[S.straw].r * 0.85;
+  const r = STRAWS[strawNow()].r * 0.85;
   const pts = [new THREE.Vector3(0.02, -0.12, 0.02), new THREE.Vector3(-0.04, 0.1, -0.1), new THREE.Vector3(-0.16, 0.42, -0.2), new THREE.Vector3(-0.25, 0.56, -0.24), new THREE.Vector3(-0.36, 0.6, -0.26)];
   const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, r, 10);
   idleStraw = new THREE.Mesh(geo, strawMat); arm.add(idleStraw);
@@ -669,7 +720,7 @@ function drawReach(from, to, ext) {
   const mid = from.clone().lerp(end, 0.5); mid.y += Math.min(0.6, from.distanceTo(end) * 0.12) - 0.15;
   curve.v0.copy(from); curve.v1.copy(mid); curve.v2.copy(end);
   const len = curve.getLength();
-  const r = STRAWS[S.straw].r * (1 + S.up.diam * 0.12);
+  const r = STRAWS[strawNow()].r * (1 + S.up.diam * 0.12);
   reachMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(12, Math.round(len * 6)), r, 10), reachMat);
   reachMat.map.repeat.set(len * 7, 1);
   reachMesh.renderOrder = 3; scene.add(reachMesh);
@@ -734,6 +785,12 @@ function spawnTreasure(lvl = shownLevel) {
     treasures.push({ kind, value, m, pos: new THREE.Vector3(x, h + 0.15, z), t: Math.random() * 6 });
     return;
   }
+}
+function spawnTreasureAt(x, z) {
+  const kind = pickKind(), h = groundAt(x, z), depthBonus = 1 + Math.max(0, -waterLevel()) * 0.5;
+  const value = Math.round((kind.v[0] + Math.random() * (kind.v[1] - kind.v[0])) * depthBonus * 1.5);
+  const m = treasureMesh(kind); m.position.set(x, h, z); m.rotation.y = Math.random() * 6; scene.add(m);
+  treasures.push({ kind, value, m, pos: new THREE.Vector3(x, h + 0.15, z), t: Math.random() * 6 });
 }
 for (let i = 0; i < 5; i++) spawnTreasure(waterLevel());
 function takeTreasure(tr, auto) {
@@ -936,23 +993,98 @@ $('sellAll').addEventListener('click', () => {
   renderShop();
 });
 
-/* ================= viewers' gifts ================= */
+/* ================= viewers' gifts → events ================= */
 const av = (u) => (u.avatar ? `<img class="av" src="${CO.esc(u.avatar)}" referrerpolicy="no-referrer">` : `<span class="av">${CO.esc((u.name || '?')[0].toUpperCase())}</span>`);
+const bannerQ = []; let bannerBusy = false;
+function banner(key, e, times) {
+  const ev = EVENTS[key];
+  bannerQ.push({ ev, html: `${av(e.user)}${e.gift.image ? `<img src="${CO.esc(e.gift.image)}" referrerpolicy="no-referrer">` : '🎁'}<span>${CO.esc(e.user.name)}${times > 1 ? ` ×${times}` : ''}</span>` });
+  while (bannerQ.length > 3) bannerQ.shift();
+  if (!bannerBusy) nextBanner();
+}
+function nextBanner() {
+  const b = bannerQ.shift(), el = $('banner');
+  if (!b) { bannerBusy = false; el.classList.remove('show'); return; }
+  bannerBusy = true;
+  el.className = 'hud lg ' + (b.ev.bad ? 'bad' : 'good');
+  $('bt').textContent = `${b.ev.em} ${b.ev.big}`; $('bw').innerHTML = b.html;
+  void el.offsetWidth; el.classList.add('show');
+  setTimeout(nextBanner, 2300);
+}
+const jail = new THREE.Group(); scene.add(jail); jail.visible = false;
+{
+  const bar = toon('#5d6470');
+  for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; jail.add(mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.6, 6), bar, Math.cos(a) * 0.85, 1.3, Math.sin(a) * 0.85, false)); }
+  for (const y of [0.05, 2.6]) { const r = mesh(new THREE.TorusGeometry(0.85, 0.06, 6, 28), bar, 0, y, 0, false); r.rotation.x = Math.PI / 2; jail.add(r); }
+}
+function setLocked(v) {
+  const i = boxes.indexOf(POTTY.lockBox);
+  if (v && i < 0) {
+    boxes.push(POTTY.lockBox);
+    if (insidePotty()) { player.x = POTTY.x1 + 0.9; player.z = 0; }
+  } else if (!v && i >= 0) boxes.splice(i, 1);
+}
+function runEvent(key, e, n) {
+  const ev = EVENTS[key], now = Date.now();
+  if (ev.dur) FX[key] = Math.max(now, FX[key] || 0) + ev.dur * 1000 * n;
+  switch (key) {
+    case 'add': S.water = Math.min(OCEAN_L * 1.12, S.water + WATER_PER_GIFT * n); break;
+    case 'drink': S.water = Math.max(0, S.water - WATER_PER_GIFT * n); break;
+    case 'fill': S.held = bladderCap(); break;
+    case 'empty': S.held = 0; break;
+    case 'tiny': FX.bigger = 0; break;
+    case 'bigger': FX.tiny = 0; break;
+    case 'slow': FX.turbo = 0; break;
+    case 'turbo': FX.slow = 0; break;
+    case 'downgrade': FX.upgrade = 0; break;
+    case 'upgrade': FX.downgrade = 0; break;
+    case 'lock': setLocked(true); break;
+    case 'unlock': FX.lock = 0; setLocked(false); break;
+    case 'jail': jail.position.set(player.x, player.y, player.z); drinkHeld = false; break;
+    case 'unjail': FX.jail = 0; break;
+    case 'treasure': for (let i = 0; i < 3 * Math.min(n, 4); i++) { const a = Math.random() * Math.PI * 2, r = 1.6 + Math.random() * 2.2; spawnTreasureAt(player.x + Math.cos(a) * r, player.z + Math.sin(a) * r); } break;
+    case 'save': S.save = S.water; break;
+    case 'reset': S.water = S.save != null && S.save < OCEAN_L ? S.save : OCEAN_L; S.held = 0; break;
+    case 'fullreset': {
+      const keep = { sens: S.sens, resetTok: S.resetTok, ocean: S.ocean };
+      S = Object.assign(fresh(), keep); for (const u of UPGRADES) S.up[u.k] = 0;
+      for (const k in FX) FX[k] = 0;
+      setLocked(false); buildIdleStraw();
+      for (const tr of treasures.splice(0)) scene.remove(tr.m);
+      for (let i = 0; i < 5; i++) spawnTreasure(waterLevel());
+      break;
+    }
+  }
+  banner(key, e, n);
+  if (key === 'save') toast(`💾 Saved at ${waterLevel().toFixed(1)} m · a Reset only goes back to here`, 'green', null, 4000);
+  save();
+}
 CO.on('gift', (e) => {
   if (winning) return;
-  const name = (e.gift.name || '').toLowerCase(), coins = Math.max(1, e.coins || 1);
-  const gimg = e.gift.image ? `<img class="gift" src="${CO.esc(e.gift.image)}" referrerpolicy="no-referrer">` : '🎁';
-  if (HELPERS.includes(name)) {
-    const d = Math.min(S.water, coins * HPC);
-    S.water -= d;
-    toast(`${av(e.user)}${gimg}<span>${CO.esc(e.user.name)} drank ${fmt(d)} L!</span>`, 'green');
-  } else {
-    const add = coins * LPC;
-    S.water = Math.min(OCEAN_L * 1.12, S.water + add);
-    toast(`${av(e.user)}${gimg}<span>${CO.esc(e.user.name)} added ${fmt(add)} L</span>`, 'red');
-  }
-  save();
+  const keys = GIFT_EVENTS[(e.gift.name || '').toLowerCase()];
+  if (!keys) return;
+  const n = Math.max(1, Math.min(20, e.count || 1));
+  for (const k of keys) runEvent(k, e, n);
 });
+// bottom line: which gift does what (rotates, so viewers learn it)
+const helpItems = Object.entries(GIFT_EVENTS).flatMap(([g, ks]) => ks.map((k) => ({ g, k })));
+const giftImgs = {};
+CO.loadGifts().then((list) => { for (const x of list) giftImgs[x.name.toLowerCase()] = x.image; }).catch(() => {});
+let helpI = 0;
+function rotateHelp() {
+  const el = $('helpline');
+  if (!helpItems.length) { el.textContent = '🎁 Set up gift events in CreatorOne → Library → Drink the Ocean → Settings'; return; }
+  const it = helpItems[helpI++ % helpItems.length], ev = EVENTS[it.k];
+  const name = it.g.replace(/\b\w/g, (c) => c.toUpperCase());
+  el.innerHTML = `${giftImgs[it.g] ? `<img src="${CO.esc(giftImgs[it.g])}" referrerpolicy="no-referrer">` : '🎁'} ${CO.esc(name)} = ${ev.em} ${ev.n}`;
+}
+rotateHelp(); setInterval(rotateHelp, 3500);
+function fxHud() {
+  const now = Date.now(), parts = [];
+  for (const [k, ev] of Object.entries(EVENTS)) if (ev.dur && (FX[k] || 0) > now) parts.push(`<div class="chip ${ev.bad ? 'bad' : 'good'}">${ev.em} ${ev.n.toUpperCase()} <b>${Math.ceil((FX[k] - now) / 1000)}s</b></div>`);
+  const html = parts.join('');
+  if (html !== fxHud.last) { $('fx').innerHTML = html; fxHud.last = html; }
+}
 
 /* ================= drinking ================= */
 function waterHit() {
@@ -974,7 +1106,7 @@ function win() {
   winning = true; drinkHeld = false;
   $('winSub').textContent = `OCEAN ${S.ocean} DRAINED! A NEW SEA ROLLS IN…`;
   $('win').classList.add('show');
-  setTimeout(() => { S.ocean++; S.water = OCEAN_L; save(); $('win').classList.remove('show'); winning = false; }, 6000);
+  setTimeout(() => { S.ocean++; S.water = OCEAN_L; S.save = null; save(); $('win').classList.remove('show'); winning = false; }, 6000);
 }
 
 /* ================= main loop ================= */
@@ -988,8 +1120,9 @@ function loop(now) {
 
   /* --- move --- */
   const playing = locked && !winning;
+  const jailed = fxOn('jail');
   let moving = false;
-  if (playing && !peeing) {
+  if (playing && !peeing && !jailed) {
     const sp = walkSpeed() * (keys.ShiftLeft || keys.ShiftRight ? 1.65 : 1);
     let mx = 0, mz = 0;
     if (keys.KeyW || keys.ArrowUp) mz -= 1;
@@ -1035,7 +1168,7 @@ function loop(now) {
   looking = playing ? lookAtThing() : null;
   const hit = playing && !looking ? waterHit() : null;
   const cap = bladderCap(), full = S.held >= cap - 0.5;
-  const canDrink = playing && hit && !hit.far && !full && S.water > 0 && !peeing;
+  const canDrink = playing && hit && !hit.far && !full && S.water > 0 && !peeing && !jailed;
   const slurp = canDrink && drinkHeld;
 
   /* --- straw extends / retracts --- */
@@ -1055,7 +1188,7 @@ function loop(now) {
     S.water -= d; S.held += d; drunkSinceTreasure += d;
     rippleT -= dt;
     if (rippleT <= 0 && lastTarget) { rippleT = 0.28; addRipple(lastTarget); addSplash(lastTarget, 4); }
-    if (Math.random() < dt * 14) { const m = new THREE.Mesh(sipGeo, sipMat); m.scale.setScalar(STRAWS[S.straw].r * 0.9); m.userData.k = 1; scene.add(m); sips.push(m); }
+    if (Math.random() < dt * 14) { const m = new THREE.Mesh(sipGeo, sipMat); m.scale.setScalar(STRAWS[strawNow()].r * 0.9); m.userData.k = 1; scene.add(m); sips.push(m); }
     if (drunkSinceTreasure > 260) { drunkSinceTreasure = 0; spawnTreasure(); }
   }
   for (let i = sips.length - 1; i >= 0; i--) {
@@ -1077,7 +1210,7 @@ function loop(now) {
   if (full && !wasFull) toast('🚽 Bladder full! Find the porta potty.', 'red', 'full', 4500);
   wasFull = full;
   const atHole = looking && looking.kind === 'potty';
-  peeing = !!(atHole && ePressed && S.held > 0.5 && playing);
+  peeing = !!(atHole && ePressed && S.held > 0.5 && playing && !fxOn('lock'));
   if (peeing) {
     S.held = Math.max(0, S.held - flushRate() * dt);
     if (Math.random() < dt * 40) { const m = new THREE.Mesh(sipGeo, peeMat); m.scale.setScalar(0.025); m.position.copy(camera.position).add(new THREE.Vector3(0, -0.75, 0)); m.userData.v = HOLE.clone().sub(m.position).multiplyScalar(2.2); m.userData.v.y += 1.2; scene.add(m); pee.push(m); }
@@ -1103,7 +1236,8 @@ function loop(now) {
   else if (peeing) setLabel('Peeing…');
   else if (looking?.kind === 'shop') setLabel('Trade <kbd>E</kbd>');
   else if (looking?.kind === 'treasure') setLabel(`Pick up ${looking.ref.kind.n} <kbd>E</kbd>`);
-  else if (looking?.kind === 'potty') setLabel(S.held >= 1 ? 'Hold <kbd>E</kbd> to pee' : 'You don’t need to go');
+  else if (jailed) setLabel(`You’re in jail! ${Math.ceil((FX.jail - Date.now()) / 1000)}s`);
+  else if (looking?.kind === 'potty') setLabel(fxOn('lock') ? 'Locked!' : S.held >= 1 ? 'Hold <kbd>E</kbd> to pee' : 'You don’t need to go');
   else if (hit && hit.far) setLabel('Out of range');
   else if (hit && full) setLabel('Bladder full!');
   else setLabel('');
@@ -1128,6 +1262,15 @@ function loop(now) {
     }
   } else bubbleEl.style.display = 'none';
 
+  // timed events running out
+  const lockedNow = fxOn('lock');
+  if (!lockedNow && boxes.includes(POTTY.lockBox)) setLocked(false);
+  POTTY.door.rotation.y += ((lockedNow ? 0 : -1.9) - POTTY.door.rotation.y) * Math.min(1, dt * 6);
+  jail.visible = jailed;
+  $('blind').classList.toggle('show', fxOn('blind'));
+  const sNow = strawNow(); if (sNow !== loop.lastStraw) { loop.lastStraw = sNow; buildIdleStraw(); }
+  if (S.held > cap) S.held = cap;
+  fxHud();
   if (!winning && S.water <= 0.5) win();
   hud(lvl, cap);
   renderer.render(scene, camera);
@@ -1159,7 +1302,7 @@ if (P.get('debug') === '1') window.__dbg = {
   player, get S() { return S; }, THREE,
   lock(v) { locked = v; started = true; showCard(!v); }, hold(v) { drinkHeld = v; }, e(v) { ePressed = v; if (v) onInteract(); },
   openShop, closeShop, renderShop, spawnTreasure, get treasures() { return treasures; }, get looking() { return looking; },
-  look(yaw, pitch) { player.yaw = yaw; player.pitch = pitch; }, HOLE, MERCH, POTTY, setTab(x) { tab = x; renderShop(); },
+  look(yaw, pitch) { player.yaw = yaw; player.pitch = pitch; }, ev(k, n = 1) { runEvent(k, { user: { name: 'tester' }, gift: { name: 'Rose' } }, n); }, FX, HOLE, MERCH, POTTY, setTab(x) { tab = x; renderShop(); },
 };
 </script>
 </body></html>
