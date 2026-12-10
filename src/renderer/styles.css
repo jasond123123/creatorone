@@ -844,3 +844,7 @@ input::placeholder { color: var(--faint); }
 .report-body textarea:focus { border-color: rgba(124,92,255,.6); }
 .snd-res [data-p-test] svg { width: 14px; height: 14px; }
 .snd-res.playing [data-p-test] { border-color: var(--teal); color: var(--teal); }
+
+.goals-head { display: flex; align-items: center; gap: 12px; }
+.goals-head .stat-range { margin-left: auto; }
+.stat-range .chip { height: 30px; padding: 0 14px; font-size: 12.5px; }

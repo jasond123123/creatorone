@@ -1176,17 +1176,51 @@ function goalCard(d, g) {
   </div>`;
 }
 
+let statRange = localStorage.getItem('c1-stat-range') === 'today' ? 'today' : 'month';
+function todayCard(d, g) {
+  const t = g.today || { hours: 0, coins: 0, follows: 0, valid: false };
+  const c = `style="--c:${d.c};--c2:${d.c2}"`;
+  if (d.k === 'validDays') {
+    const pct = Math.min(100, (g.todaySeconds / g.validDaySeconds) * 100);
+    const done = t.valid;
+    return `<div class="goal ${done ? 'done' : 'ok'}" ${c}>
+      <div class="goal-top"><i>${icon(d.icon)}</i><span>Valid day</span>${done ? '<em class="goal-badge">Counted!</em>' : ''}</div>
+      <div class="goal-val"><b>${done ? 'Yes' : 'Not yet'}</b></div>
+      <div class="goal-bar"><span style="width:${pct.toFixed(1)}%"></span></div>
+      <div class="goal-foot"><span>${done ? 'Today counts as a valid day 🎉' : `${hm(g.todaySeconds)} / 1h LIVE today`}</span><span>${Math.floor(pct)}%</span></div>
+    </div>`;
+  }
+  const value = t[d.k] || 0;
+  const daily = (g.goals[d.k] || 1) / g.daysInMonth;
+  const goal = d.k === 'hours' ? Math.round(daily * 10) / 10 : Math.max(1, Math.ceil(daily));
+  const pct = Math.min(100, (value / goal) * 100);
+  const label = { hours: 'Hours LIVE today', coins: 'Coins today', follows: 'New followers today' }[d.k] || d.label;
+  const foot = value >= goal ? 'Daily target hit 🎉' : `${d.k === 'coins' ? `<span class="with-coin">${icon('coin', 13)}${fmt(Math.ceil(goal - value))}</span>` : d.k === 'hours' ? (goal - value).toFixed(1) + 'h' : fmt(Math.ceil(goal - value))} to hit today's target`;
+  return `<div class="goal ${value >= goal ? 'done' : 'ok'}" ${c}>
+    <div class="goal-top"><i>${icon(d.icon)}</i><span>${label}</span>${value >= goal ? '<em class="goal-badge">Done!</em>' : ''}</div>
+    <div class="goal-val">${d.k === 'coins' ? icon('coin', 24) : ''}<b>${d.fmt(value)}</b><span>/ ${d.fmt(goal)}</span></div>
+    <div class="goal-bar"><span style="width:${pct.toFixed(1)}%"></span></div>
+    <div class="goal-foot"><span>${foot}</span><span>${Math.floor(pct)}%</span></div>
+  </div>`;
+}
 function renderGoals(g) {
   if (!g) return;
   goals = g;
-  const html = GOAL_DEFS.map((d) => goalCard(d, g)).join('');
+  const html = GOAL_DEFS.map((d) => (statRange === 'today' ? todayCard(d, g) : goalCard(d, g))).join('');
   $('#home-goals').innerHTML = html;
   $('#live-goals').innerHTML = html;
   const daysLeft = g.daysInMonth - g.dayOfMonth;
-  const t = `LIVE Stats <small>${daysLeft} day${daysLeft === 1 ? '' : 's'} left</small>`;
+  const sub = statRange === 'today' ? new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) : `${daysLeft} day${daysLeft === 1 ? '' : 's'} left`;
+  const t = `LIVE Stats <small>${sub}</small>`;
   $('#home-goals-title').innerHTML = t;
   $('#live-goals-title').innerHTML = t;
+  $$('[data-sr]').forEach((b) => b.classList.toggle('active', b.dataset.sr === statRange));
 }
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-sr]'); if (!b) return;
+  statRange = b.dataset.sr; localStorage.setItem('c1-stat-range', statRange);
+  renderGoals(goals);
+});
 c1.goals.onUpdate(renderGoals);
 c1.goals.get().then(renderGoals);
 setInterval(() => c1.goals.get().then(renderGoals), 60000);

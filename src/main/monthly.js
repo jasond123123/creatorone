@@ -38,6 +38,7 @@ function summary() {
   const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
   const validDays = Object.values(m.days).filter((s) => s >= VALID_DAY_SECONDS).length;
   const today = m.days[dayKey()] || 0;
+  const td = (m.daily || {})[dayKey()] || {};
   return {
     month: monthKey(),
     monthName: now.toLocaleDateString(undefined, { month: 'long' }),
@@ -51,6 +52,7 @@ function summary() {
     gifts: m.gifts,
     goals: data.goals,
     validDaySeconds: VALID_DAY_SECONDS,
+    today: { hours: today / 3600, coins: td.coins || 0, follows: td.follows || 0, gifts: td.gifts || 0, valid: today >= VALID_DAY_SECONDS },
   };
 }
 
@@ -84,8 +86,10 @@ function attach(session, notify) {
   session.on('event', (e) => {
     if (e.test) return; // test buttons don't count toward goals
     const m = month();
-    if (e.type === 'gift') { m.coins += e.coins || 0; m.gifts += e.count || 1; changed(); }
-    if (e.type === 'follow') { m.follows += 1; changed(); }
+    m.daily = m.daily || {};
+    const d = (m.daily[dayKey()] = m.daily[dayKey()] || { coins: 0, follows: 0, gifts: 0 });
+    if (e.type === 'gift') { m.coins += e.coins || 0; m.gifts += e.count || 1; d.coins += e.coins || 0; d.gifts += e.count || 1; changed(); }
+    if (e.type === 'follow') { m.follows += 1; d.follows += 1; changed(); }
   });
   session.on('status', () => onChange(summary()));
 }
