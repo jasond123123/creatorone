@@ -1270,17 +1270,17 @@ const LIVE_GAMES = [
 /* gift events per game: which gift triggers what */
 const GAME_EVENTS = {
   'drink-ocean': [
-    { k: 'add', bad: 1, em: '💦', n: 'Add water', d: 'Pours 4,000 L back into the ocean', gift: 'Doughnut' },
+    { k: 'add', bad: 1, em: '💦', n: 'Add water', d: 'Pours 5% of the lagoon back in', gift: 'Doughnut' },
     { k: 'fill', bad: 1, em: '💧', n: 'Fill bladder', d: 'Bladder full straight away', gift: 'Perfume' },
     { k: 'tiny', bad: 1, em: '🤏', n: 'Tiny bladder', d: 'Bladder holds half for 30s', gift: 'Rosa' },
     { k: 'lock', bad: 1, em: '🔒', n: 'Lock porta-potties', d: 'Door shut for 30s, no peeing', gift: 'Hand Hearts' },
     { k: 'slow', bad: 1, em: '🐢', n: 'Slow sips', d: 'Drinks 3× slower for 30s', gift: 'Ice Cream Cone' },
     { k: 'downgrade', bad: 1, em: '⬇️', n: 'Downgrade straw', d: 'One straw worse for 60s', gift: 'Confetti' },
-    { k: 'reset', bad: 1, em: '🔄', n: 'Reset', d: 'Water back to full (or the last Save)', gift: 'Galaxy' },
-    { k: 'fullreset', bad: 1, em: '💥', n: 'Full reset', d: 'Everything back to the start: water, money, straws, upgrades', gift: 'TikTok Universe' },
+    { k: 'reset', bad: 1, em: '🔄', n: 'Reset', d: 'Lagoon back to full (or the last Save)', gift: 'Galaxy' },
+    { k: 'fullreset', bad: 1, em: '💥', n: 'Full reset', d: 'Back to level 1: water, money, straws, upgrades', gift: 'TikTok Universe' },
     { k: 'jail', bad: 1, em: '⛓️', n: 'Jail', d: 'Locked in a cage for 20s: can’t move or drink', gift: 'Corgi' },
     { k: 'blind', bad: 1, em: '🙈', n: 'Blindness', d: 'Screen goes dark for 12s', gift: 'Sunglasses' },
-    { k: 'drink', bad: 0, em: '🥤', n: 'Drink water', d: 'Drinks 4,000 L for you', gift: 'Rose' },
+    { k: 'drink', bad: 0, em: '🥤', n: 'Drink water', d: 'Drinks 5% of the lagoon for you', gift: 'Rose' },
     { k: 'empty', bad: 0, em: '🚽', n: 'Empty bladder', d: 'Bladder empty straight away', gift: 'TikTok' },
     { k: 'bigger', bad: 0, em: '🫙', n: 'Bigger bladder', d: 'Bladder holds double for 60s', gift: 'Finger Heart' },
     { k: 'unlock', bad: 0, em: '🔓', n: 'Unlock porta-potties', d: 'Opens a locked porta-potty', gift: 'Cap' },

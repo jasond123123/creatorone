@@ -87,7 +87,7 @@ window.TUTORIALS = [
       { t: 'Open the game', d: 'Go to Library → LIVE games and press Play on Drink the Ocean. It opens fullscreen (press F11 to switch to a window).' },
       { t: 'Add it to TikTok LIVE Studio', d: 'Add Source → Window Capture → pick "CreatorOne - Drink the Ocean".' },
       { t: 'Move and look', d: 'Click to play. W A S D to walk, mouse to look, Shift to run, Space to jump. Esc opens the menu.' },
-      { t: 'Drink!', d: 'Walk to the water’s edge, look at the water and hold left click. As the ocean drops, walk further down the beach to reach it.' },
+      { t: 'Drink!', d: 'Walk to the edge of the lagoon in the middle of the island, look at the water and hold left click. As it drops, walk further down to reach it. Drink it all and the next level starts after a 10 second countdown, with more water.' },
       { t: 'Pee when you’re full', d: 'When the bladder bar is full you can’t drink. Walk into the blue porta potty, look at the hole and hold E.' },
       { t: 'Collect treasure', d: 'Treasure washes up on the beach as the sea goes down. Look at it and press E to put it in your bag.' },
       { t: 'Trade at the Sip Shop', d: 'Press E at the merchant. Sell your bag, then buy better straws and upgrades like Suction Power, Iron Bladder and Quick Flush.' },
