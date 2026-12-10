@@ -157,7 +157,7 @@
   #win { inset: 0; display: none; place-content: center; text-align: center; z-index: 3; background: radial-gradient(circle, rgba(23,72,156,0) 30%, rgba(10,30,70,.45)); color: #fff; }
   #win.show { display: grid; }
   #win .big { font-size: clamp(48px, 6vw, 110px); line-height: .95; text-shadow: 0 6px 0 var(--navy2), 3px 0 0 var(--navy2), -3px 0 0 var(--navy2), 0 -3px 0 var(--navy2); }
-  #win .sub { font-size: clamp(26px, 2.6vw, 46px); margin-top: 14px; text-shadow: 0 4px 0 var(--navy2), 2px 0 0 var(--navy2), -2px 0 0 var(--navy2), 0 -2px 0 var(--navy2); }
+  #win .sub { font-size: clamp(70px, 8vw, 150px); line-height: 1; margin-top: 10px; text-shadow: 0 4px 0 var(--navy2), 2px 0 0 var(--navy2), -2px 0 0 var(--navy2), 0 -2px 0 var(--navy2); }
 </style></head>
 <body>
 <canvas id="view"></canvas>
@@ -1127,13 +1127,13 @@ function waterHit() {
 let nextAt = 0;
 function levelDone() {
   winning = true; nextAt = Date.now() + 10000; drinkHeld = false;
-  $('winBig').textContent = `LEVEL ${S.level} DONE!`;
+  $('winBig').textContent = 'NEXT LEVEL IN';
   $('win').classList.add('show');
 }
 function levelTick() {
   if (!nextAt) return;
   const left = Math.ceil((nextAt - Date.now()) / 1000);
-  $('winSub').textContent = left > 0 ? `NEXT LEVEL IN ${left}` : 'HERE IT COMES!';
+  $('winSub').textContent = String(Math.max(1, left));
   if (Date.now() >= nextAt) {
     nextAt = 0; S.level++; S.water = TOTAL(); S.save = null; save();
     $('win').classList.remove('show'); winning = false;
