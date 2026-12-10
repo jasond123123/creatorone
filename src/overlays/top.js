@@ -1,6 +1,6 @@
 // Animated number for Top Gift / Top Streak: counts up, bumps and throws sparkles when it changes.
 window.TopFX = {
-  set(el, n, { prefix = '', coin = false, animate = true } = {}) {
+  set(el, n, { prefix = '', coin = false, animate = true, sparkle = true } = {}) {
     if (!el._built) {
       el.innerHTML = (coin ? '<img class="coin" src="coin.png" alt="">' : '') + '<span class="num"></span>';
       el._built = true; el._v = 0;
@@ -18,7 +18,7 @@ window.TopFX = {
     };
     el._raf = requestAnimationFrame(step);
     el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
-    for (let i = 0; i < 14; i++) {
+    if (sparkle) for (let i = 0; i < 14; i++) {
       const s = document.createElement('i');
       s.className = 'spark' + (i % 3 === 0 ? ' star' : '');
       const a = (i / 14) * Math.PI * 2 + Math.random() * .4, r = 55 + Math.random() * 45;

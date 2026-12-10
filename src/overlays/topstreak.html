@@ -28,7 +28,7 @@
     const key = t.user.id + '|' + t.count + '|' + t.gift.name;
     art.innerHTML = t.gift.image ? `<img src="${CO.esc(t.gift.image)}" referrerpolicy="no-referrer" alt="">` : '<div class="none">🎁</div>';
     name.textContent = t.user.name;
-    TopFX.set(value, t.count, { prefix: 'x ' });
+    TopFX.set(value, t.count, { prefix: 'x ', sparkle: lastKey.startsWith(t.user.id + '|') });
     if (key !== lastKey) {
       const newHolder = !lastKey.startsWith(t.user.id + '|');
       lastKey = key;
