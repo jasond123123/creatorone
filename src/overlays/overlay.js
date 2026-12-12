@@ -81,6 +81,7 @@
 
   window.CO = {
     loadGifts,
+    appBase: `http://${isLocal ? location.host : APP}`,
     params, esc, fmt, avatar, on,
     preview: params.get('preview') === '1',
     SAMPLE_USERS,

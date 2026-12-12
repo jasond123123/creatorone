@@ -352,41 +352,48 @@ function renderLeaders() {
 /* ================= Overlays ================= */
 // Settings window fields for Top Gift / Top Streak (keys match what top.js reads from the link)
 function topSettings(isGift) {
+  const custom = (v) => v.theme === 'custom';
   return [
-    { h: 'Text' },
-    { k: 'font', label: 'Font', type: 'select', v: 'Sora', options: ['Sora', 'Luckiest Guy', 'Exo 2', 'Inter', 'Arial', 'Impact', 'Verdana', 'Trebuchet MS', 'Georgia', 'Comic Sans MS', 'Courier New'] },
+    { h: 'Colours', icon: 'layers' },
+    { k: 'theme', label: 'Colour theme', type: 'seg', v: 'gift', options: [['gift', 'Match gift'], ['custom', 'Custom']], hint: 'Match gift paints the title, number, glow ring and rays in the colours of the gift that was sent.' },
+    { k: 'rcolor', label: 'Ring & rays colour', type: 'color', v: '#7c5cff', show: custom },
+    { k: 'tcolor', label: 'Title colour', type: 'color', v: '#f2f3ff', show: custom },
+    { k: 'ccolor', label: isGift ? 'Coins colour' : 'Count colour', type: 'color', v: '#ffcf4d', show: custom },
+    { k: 'ncolor', label: 'Username colour', type: 'color', v: '#ffffff' },
+    { h: 'Picture', icon: 'image' },
+    { k: 'gift', label: 'Show picture', type: 'check', v: '1' },
+    { k: 'swap', label: 'Swap picture every', type: 'range', min: 0, max: 10, unit: 's', v: '3', zero: 'Off', hint: 'Switches between the viewer\'s profile picture and their gift. 0 = gift only.' },
+    { k: 'gop', label: 'Picture opacity', type: 'range', min: 0, max: 100, unit: '%', v: '100' },
+    { h: 'Text', icon: 'edit' },
+    { k: 'font', label: 'Font', type: 'font', v: 'Fredoka', options: ['Fredoka', 'Sora', 'Luckiest Guy', 'Exo 2', 'Inter', 'Arial', 'Impact', 'Verdana', 'Trebuchet MS', 'Georgia', 'Comic Sans MS', 'Courier New'] },
     { k: 'fsize', label: 'Font size', type: 'range', min: 20, max: 100, v: '50' },
     { k: 'lh', label: 'Line spacing', type: 'range', min: 0, max: 100, v: '50' },
     { k: 'ls', label: 'Letter spacing', type: 'range', min: 0, max: 100, v: '50' },
-    { h: 'Title' },
+    { h: 'Title', icon: 'flag' },
     { k: 'title' },
     { k: 'tsize', label: 'Title size', type: 'range', min: 10, max: 200, unit: 'px', v: '66' },
-    { k: 'tcolor', label: 'Title colour', type: 'color', v: '#f2f3ff' },
-    { h: 'Username' },
-    { k: 'ncolor', label: 'Username colour', type: 'color', v: '#ffffff' },
+    { h: 'Username', icon: 'users' },
     { k: 'nsize', label: 'Username size', type: 'range', min: 10, max: 200, unit: 'px', v: '104' },
-    { h: isGift ? 'Coins' : 'Streak count' },
+    { h: isGift ? 'Coins' : 'Streak count', icon: isGift ? 'coin' : 'trophy' },
     { k: 'coins', label: isGift ? 'Show gift coins' : 'Show streak count', type: 'check', v: '1' },
-    { k: 'ccolor', label: isGift ? 'Coins colour' : 'Count colour', type: 'color', v: '#ffcf4d' },
-    { k: 'shine', label: 'Gold shine effect', type: 'check', v: '1' },
+    ...(isGift ? [{ k: 'coinpos', label: 'Coin icon', type: 'seg', v: 'after', options: [['before', 'Before number'], ['after', 'After number']] }] : []),
+    { k: 'shine', label: 'Shine effect', type: 'check', v: '1' },
     { k: 'csize', label: isGift ? 'Coins size' : 'Count size', type: 'range', min: 10, max: 200, unit: 'px', v: '94' },
     ...(isGift ? [{ k: 'alias', label: 'Coins alias', type: 'text', v: '', ph: 'e.g. Coins' }] : []),
-    { h: 'Position' },
+    { h: 'Position', icon: 'grid' },
     { k: 'ty', label: 'Title offset', type: 'range', min: -300, max: 300, unit: 'px', v: '0' },
-    { k: 'gy', label: 'Gift offset', type: 'range', min: -300, max: 300, unit: 'px', v: '0' },
+    { k: 'gy', label: 'Picture offset', type: 'range', min: -300, max: 300, unit: 'px', v: '0' },
     { k: 'ny', label: 'Username offset', type: 'range', min: -300, max: 300, unit: 'px', v: '0' },
     { k: 'cy', label: isGift ? 'Coins offset' : 'Count offset', type: 'range', min: -300, max: 300, unit: 'px', v: '0' },
-    { h: 'Border & gift image' },
+    { h: 'Border', icon: 'eye' },
     { k: 'border', label: 'Font border', type: 'check', v: '1' },
     { k: 'bcolor', label: 'Border colour', type: 'color', v: '#080a18' },
-    { k: 'gift', label: 'Gift image visible', type: 'check', v: '1' },
-    { k: 'gop', label: 'Gift image opacity', type: 'range', min: 0, max: 100, unit: '%', v: '100' },
-    { h: 'Text effects' },
+    { h: 'Effects', icon: 'heart' },
     { k: 'tfx', label: 'Title effect', type: 'select', v: 'none', options: [['none', 'None'], ['glow', 'Glow'], ['shadow', 'Shadow'], ['rainbow', 'Rainbow'], ['gradient', 'Gradient']] },
     { k: 'twave', label: 'Title wave animation', type: 'check', v: '0' },
     { k: 'nfx', label: 'Username effect', type: 'select', v: 'none', options: [['none', 'None'], ['glow', 'Glow'], ['shadow', 'Shadow'], ['rainbow', 'Rainbow'], ['gradient', 'Gradient']] },
     { k: 'nwave', label: 'Username wave animation', type: 'check', v: '0' },
-    { h: 'Size' },
+    { h: 'Size', icon: 'target' },
     { k: 'zoom' },
   ];
 }
@@ -394,7 +401,7 @@ const FX_OPTS = [['none', 'None'], ['glow', 'Glow'], ['shadow', 'Shadow'], ['rai
 function counterSettings() {
   return [
     { h: 'Text' },
-    { k: 'font', label: 'Font', type: 'select', v: 'Sora', options: ['Sora', 'Luckiest Guy', 'Exo 2', 'Inter', 'Arial', 'Impact', 'Verdana', 'Trebuchet MS', 'Georgia', 'Comic Sans MS', 'Courier New'] },
+    { k: 'font', label: 'Font', type: 'select', v: 'Sora', options: ['Sora', 'Luckiest Guy', 'Fredoka', 'Exo 2', 'Inter', 'Arial', 'Impact', 'Verdana', 'Trebuchet MS', 'Georgia', 'Comic Sans MS', 'Courier New'] },
     { k: 'fsize', label: 'Font size', type: 'range', min: 20, max: 100, v: '50' },
     { k: 'lh', label: 'Line spacing', type: 'range', min: 0, max: 100, v: '50' },
     { k: 'ls', label: 'Letter spacing', type: 'range', min: 0, max: 100, v: '50' },
@@ -422,7 +429,7 @@ function counterSettings() {
 function jarSettings() {
   return [
     { h: 'Text' },
-    { k: 'font', label: 'Font', type: 'select', v: 'Inter', options: ['Inter', 'Sora', 'Exo 2', 'Luckiest Guy', 'Arial', 'Impact', 'Verdana', 'Trebuchet MS', 'Georgia', 'Comic Sans MS', 'Courier New'] },
+    { k: 'font', label: 'Font', type: 'select', v: 'Inter', options: ['Inter', 'Sora', 'Exo 2', 'Luckiest Guy', 'Fredoka', 'Arial', 'Impact', 'Verdana', 'Trebuchet MS', 'Georgia', 'Comic Sans MS', 'Courier New'] },
     { k: 'fsize', label: 'Font size', type: 'range', min: 20, max: 100, v: '50' },
     { k: 'lh', label: 'Line spacing', type: 'range', min: 0, max: 100, v: '50' },
     { k: 'ls', label: 'Letter spacing', type: 'range', min: 0, max: 100, v: '50' },
@@ -554,17 +561,40 @@ ovsModal.className = 'modal-back hidden';
 document.body.appendChild(ovsModal);
 let ovsTarget = null;
 function ovsFields(o) {
-  if (o.settings) return o.settings.map((f) => (f.k && !f.label ? { ...o.opts.find((p) => p.k === f.k), hidden: false } : f));
-  return o.opts.filter((p) => !p.hidden).map((p) => ({ ...p, type: p.type === 'number' ? 'number' : 'text' }));
+  const list = o.settings ? o.settings.map((f) => (f.k && !f.label ? { ...o.opts.find((p) => p.k === f.k), hidden: false } : f))
+    : o.opts.filter((p) => !p.hidden).map((p) => ({ ...p, type: p.type === 'number' ? 'number' : 'text' }));
+  // Size as a slider rather than a number box
+  return list.map((f) => (f.k === 'zoom' && f.type === 'number' ? { ...f, label: 'Size', type: 'range', min: 10, max: 200, unit: '%' }
+    : f.k === 'font' && f.type === 'select' ? { ...f, type: 'font' } : f));
 }
-function ovsFieldHtml(f, v) {
-  if (f.h) return `<div class="ovs-h">${esc(f.h)}</div>`;
-  const lab = `<span>${esc(f.label)}</span>`;
-  if (f.type === 'select') return `<label class="crow">${lab}<select class="select" data-ovs="${f.k}">${f.options.map((op) => { const [val, txt] = Array.isArray(op) ? op : [op, op]; return `<option value="${esc(val)}" ${String(v) === String(val) ? 'selected' : ''}>${esc(txt)}</option>`; }).join('')}</select></label>`;
-  if (f.type === 'range') return `<label class="crow">${lab}<input type="range" data-ovs="${f.k}" min="${f.min}" max="${f.max}" value="${esc(v)}"><output>${esc(v)}${f.unit || ''}</output></label>`;
-  if (f.type === 'color') return `<label class="crow">${lab}<input type="color" data-ovs="${f.k}" value="${esc(v)}"></label>`;
-  if (f.type === 'check') return `<label class="toggle ovs-check"><input type="checkbox" data-ovs="${f.k}" ${String(v) === '1' ? 'checked' : ''}><span class="sw"></span><span>${esc(f.label)}</span></label>`;
-  return `<label class="crow">${lab}<input class="ovs-text" data-ovs="${f.k}" value="${esc(v)}" ${f.type === 'number' ? 'inputmode="numeric"' : ''} placeholder="${esc(f.ph || '')}"></label>`;
+const TOP_IDS = ['topgift', 'topstreak'];
+const OVS_ICONS = [[/text eff|effect/i, 'heart'], [/text|font/i, 'edit'], [/position/i, 'grid'], [/border|image|picture/i, 'image'], [/size/i, 'target'], [/colou?r/i, 'layers'], [/coin/i, 'coin'], [/title/i, 'flag'], [/jar/i, 'gift'], [/sound/i, 'volume']];
+const ovsIsLive = (o) => TOP_IDS.includes(o.id); // these overlays take setting changes without reloading
+// Settings split into sections: [{ h, icon, fields: [...] }]
+function ovsSections(o) {
+  const out = [];
+  for (const f of ovsFields(o)) {
+    if (f.h) out.push({ h: f.h, icon: f.icon || OVS_ICONS.find(([re]) => re.test(f.h))?.[1] || 'settings', fields: [] });
+    else { if (!out.length) out.push({ h: 'Settings', icon: 'settings', fields: [] }); out[out.length - 1].fields.push(f); }
+  }
+  return out.filter((sct) => sct.fields.length);
+}
+const ovsPct = (f, v) => ((Number(v) - f.min) / ((f.max - f.min) || 1)) * 100;
+const ovsOut = (f, v) => (f.zero && Number(v) === 0 ? f.zero : v + (f.unit || ''));
+function ovsFieldHtml(f, v, def) {
+  const changed = def !== undefined && String(v ?? '') !== String(def ?? '');
+  const reset = `<button type="button" class="ovs-reset" data-ovs-reset1="${f.k}" title="Back to default">${icon('refresh', 13)}</button>`;
+  const head = `<div class="ovs-lab"><span>${esc(f.label)}</span>${reset}</div>`;
+  const hint = f.hint ? `<div class="ovs-hint">${esc(f.hint)}</div>` : '';
+  let ctl;
+  if (f.type === 'select') ctl = `<select class="select" data-ovs="${f.k}">${f.options.map((op) => { const [val, txt] = Array.isArray(op) ? op : [op, op]; return `<option value="${esc(val)}" ${String(v) === String(val) ? 'selected' : ''}>${esc(txt)}</option>`; }).join('')}</select>`;
+  else if (f.type === 'seg') ctl = `<div class="ovs-seg" style="--n:${f.options.length};--i:${Math.max(0, f.options.findIndex((op) => String(op[0]) === String(v)))}"><i class="ovs-seg-hl"></i>${f.options.map(([val, txt]) => `<button type="button" data-ovs-seg="${f.k}" data-v="${esc(val)}" class="${String(v) === String(val) ? 'on' : ''}">${esc(txt)}</button>`).join('')}</div>`;
+  else if (f.type === 'font') ctl = `<div class="ovs-fonts">${f.options.map((fn) => `<button type="button" data-ovs-seg="${f.k}" data-v="${esc(fn)}" class="${String(v) === fn ? 'on' : ''}" style="font-family:'${esc(fn)}'"><b>Aa</b><span>${esc(fn)}</span></button>`).join('')}</div>`;
+  else if (f.type === 'range') ctl = `<div class="ovs-range"><input type="range" data-ovs="${f.k}" min="${f.min}" max="${f.max}" value="${esc(v)}" style="--p:${ovsPct(f, v)}%"><output>${esc(ovsOut(f, v))}</output></div>`;
+  else if (f.type === 'color') ctl = `<div class="ovs-color"><label class="ovs-swatch" style="--sw:${esc(v)}"><input type="color" data-ovs="${f.k}" value="${esc(v)}"></label><input class="ovs-hex" data-ovs-hex="${f.k}" value="${esc(String(v).toUpperCase())}" maxlength="7" spellcheck="false"></div>`;
+  else if (f.type === 'check') return `<label class="ovs-row ovs-switch ${changed ? 'changed' : ''}" data-row="${f.k}"><div class="ovs-lab"><span>${esc(f.label)}</span>${reset}</div><input type="checkbox" data-ovs="${f.k}" ${String(v) === '1' ? 'checked' : ''}><span class="sw"></span>${hint}</label>`;
+  else ctl = `<input class="ovs-text" data-ovs="${f.k}" value="${esc(v)}" ${f.type === 'number' ? 'inputmode="numeric"' : ''} placeholder="${esc(f.ph || '')}">`;
+  return `<div class="ovs-row t-${f.type || 'text'} ${changed ? 'changed' : ''}" data-row="${f.k}">${head}${ctl}${hint}</div>`;
 }
 function ovsVals(o) {
   if (o.kind !== 'counter') return simpleOpts(o);
@@ -576,24 +606,74 @@ function ovsDefaults(o) {
   if (o.kind === 'counter') { for (const f of o.settings) if (f.k) d[f.k] = f.v; } else for (const p of o.opts) d[p.k] = p.v;
   return d;
 }
+const OVS_BGS = [['dark', 'Dark'], ['stream', 'Stream'], ['grid', 'Grid'], ['light', 'Light']];
 function ovsRender() {
-  const { o } = ovsTarget, vals = ovsVals(o);
-  ovsModal.innerHTML = `<div class="modal glass cust-modal ovs-modal">
-    <div class="modal-head"><h3>${esc(o.name)} settings</h3><button type="button" class="icon-btn" data-ovs-cancel>${icon('x')}</button></div>
-    <div class="cust-body">
-      <div class="cust-prev"><iframe tabindex="-1" src="${withPreview(ovUrl(o, null, true))}"></iframe></div>
-      <div class="ovs-fields">${ovsFields(o).map((f) => ovsFieldHtml(f, vals[f.k])).join('')}</div>
-    </div>
-    <div class="modal-foot">
-      <button type="button" class="btn btn-ghost btn-sm" data-ovs-reset>${icon('refresh')}Reset to default</button>
+  const { o } = ovsTarget, vals = ovsVals(o), defs = ovsDefaults(o), secs = ovsSections(o);
+  const bg = state.settings.ovsBg || 'stream';
+  ovsModal.innerHTML = `<div class="modal glass ovs-modal ovs2">
+    <div class="ovs-head">
+      <div class="ovs-badge">${icon(o.icon || 'settings', 22)}</div>
+      <div class="ovs-title"><h3>${esc(o.name)}</h3><div class="muted tiny">Changes show up live, on stream too</div></div>
       <div class="spacer"></div>
-      <button type="button" class="btn btn-ghost" data-ovs-test>${icon('play')}Test</button>
+      <button type="button" class="icon-btn" data-ovs-cancel title="Close">${icon('x')}</button>
+    </div>
+    <div class="ovs-main">
+      <div class="ovs-stage-col">
+        <div class="ovs-stage bg-${bg}">
+          <div class="ovs-live"><i></i>Live preview</div>
+          <iframe tabindex="-1" src="${withPreview(ovUrl(o, null, true))}"></iframe>
+        </div>
+        <div class="ovs-stage-bar">
+          <div class="ovs-bgs">${OVS_BGS.map(([k, t]) => `<button type="button" data-ovs-bg="${k}" class="${bg === k ? 'on' : ''}" title="${t} background"><i class="bgdot bg-${k}"></i>${t}</button>`).join('')}</div>
+          <div class="spacer"></div>
+          ${ovsIsLive(o) ? `<button type="button" class="btn btn-ghost btn-sm" data-ovs-swap>${icon('refresh', 15)}Swap picture</button>` : ''}
+          <button type="button" class="btn btn-ghost btn-sm" data-ovs-test>${icon('play', 15)}Test gift</button>
+        </div>
+      </div>
+      <div class="ovs-side">
+        <nav class="ovs-nav">${secs.map((sct, i) => `<button type="button" data-ovs-go="${i}" class="${i ? '' : 'on'}">${icon(sct.icon, 15)}<span>${esc(sct.h)}</span></button>`).join('')}</nav>
+        <div class="ovs-fields">${secs.map((sct, i) => `
+          <section class="ovs-sec" data-sec="${i}" style="--d:${i * 40}ms">
+            <header><i>${icon(sct.icon, 16)}</i><h4>${esc(sct.h)}</h4><button type="button" class="ovs-sec-reset" data-ovs-reset-sec="${i}">${icon('refresh', 13)}Reset</button></header>
+            ${sct.fields.map((f) => ovsFieldHtml(f, vals[f.k], defs[f.k])).join('')}
+          </section>`).join('')}
+          <div class="ovs-end"></div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot ovs-foot">
+      <button type="button" class="btn btn-ghost btn-sm" data-ovs-reset>${icon('refresh')}Reset everything</button>
+      <div class="spacer"></div>
       <button type="button" class="btn btn-ghost" data-ovs-cancel>Cancel</button>
-      <button type="button" class="btn btn-primary" data-ovs-ok>OK</button>
+      <button type="button" class="btn btn-primary" data-ovs-ok>Save</button>
     </div>
   </div>`;
+  ovsSync(vals);
+  const box = ovsModal.querySelector('.ovs-fields');
+  box.addEventListener('scroll', () => {
+    const top = box.getBoundingClientRect().top + 80;
+    let cur = 0;
+    box.querySelectorAll('.ovs-sec').forEach((sec, i) => { if (sec.getBoundingClientRect().top <= top) cur = i; });
+    ovsModal.querySelectorAll('[data-ovs-go]').forEach((b, i) => b.classList.toggle('on', i === cur));
+  });
 }
-function ovsSave(optsObj) {
+// Shows/hides fields that depend on others and marks changed ones.
+function ovsSync(vals) {
+  const defs = ovsDefaults(ovsTarget.o);
+  for (const f of ovsFields(ovsTarget.o)) {
+    if (!f.k) continue;
+    const row = ovsModal.querySelector(`[data-row="${f.k}"]`); if (!row) continue;
+    row.classList.toggle('hidden', !!f.show && !f.show(vals));
+    row.classList.toggle('changed', String(vals[f.k] ?? '') !== String(defs[f.k] ?? ''));
+  }
+}
+// The live link to the preview overlay (without preview=1, which only the iframe needs).
+function ovsPush() {
+  const fr = ovsModal.querySelector('iframe'); if (!fr) return;
+  const q = new URL(ovUrl(ovsTarget.o, null, true)).search.slice(1);
+  try { fr.contentWindow.postMessage({ type: 'co-params', query: q }, '*'); } catch {}
+}
+function ovsSave(optsObj, { live = true } = {}) {
   const { o, card } = ovsTarget, key = ovKey(o), all = state.settings.overlayPrefs || {};
   state.settings.overlayPrefs = o.kind === 'counter' ? { ...all, [key]: { ...counterPrefs(o), cs: optsObj } } : { ...all, [key]: { ...(all[key] || {}), opts: optsObj } };
   clearTimeout(prefsTimer);
@@ -601,36 +681,98 @@ function ovsSave(optsObj) {
   card.querySelector('[data-url]').value = ovUrl(o, card);
   card.querySelectorAll('[data-opt]').forEach((inp) => { inp.value = optsObj[inp.dataset.opt] ?? inp.value; });
   syncLinks();
+  if (ovsModal.querySelector('.ovs-fields')) ovsSync(optsObj);
   clearTimeout(ovsTarget.t);
+  const prev = withPreview(ovUrl(o, null, true));
+  if (ovsIsLive(o) && live) ovsPush();
   ovsTarget.t = setTimeout(() => {
-    const prev = withPreview(ovUrl(o, null, true));
-    ovsModal.querySelector('iframe').src = prev; card.querySelector('iframe').src = prev;
-  }, 250);
+    if (!ovsIsLive(o) || !live) { const fr = ovsModal.querySelector('iframe'); if (fr) fr.src = prev; }
+    card.querySelector('iframe').src = prev;
+  }, ovsIsLive(o) && live ? 700 : 250);
 }
+function ovsSet(k, v) { ovsSave({ ...ovsVals(ovsTarget.o), [k]: v }); }
 function openOvSettings(o, card) {
   ovsTarget = { o, card, before: JSON.stringify(ovsVals(o)) };
   ovsRender();
   ovsModal.classList.remove('hidden');
 }
+function ovsClose(save) {
+  if (!save) ovsSave(JSON.parse(ovsTarget.before), { live: false });
+  ovsModal.querySelector('.ovs2')?.classList.add('closing');
+  setTimeout(() => ovsModal.classList.add('hidden'), 160);
+  if (save) toast('Overlay settings saved');
+}
 ovsModal.addEventListener('input', (e) => {
-  const f = e.target.closest('[data-ovs]'); if (!f || !ovsTarget) return;
+  if (!ovsTarget) return;
+  const hex = e.target.closest('[data-ovs-hex]');
+  if (hex) {
+    const v = hex.value.trim();
+    if (/^#?[0-9a-f]{6}$/i.test(v)) {
+      const c = (v[0] === '#' ? v : '#' + v).toLowerCase();
+      const row = hex.closest('.ovs-color'); row.querySelector('input[type=color]').value = c; row.querySelector('.ovs-swatch').style.setProperty('--sw', c);
+      ovsSet(hex.dataset.ovsHex, c);
+    }
+    return;
+  }
+  const f = e.target.closest('[data-ovs]'); if (!f) return;
   const v = f.type === 'checkbox' ? (f.checked ? '1' : '0') : f.value;
-  const out = f.parentElement.querySelector('output');
-  if (out) { const fd = ovsFields(ovsTarget.o).find((x) => x.k === f.dataset.ovs); out.textContent = v + ((fd && fd.unit) || ''); }
-  ovsSave({ ...ovsVals(ovsTarget.o), [f.dataset.ovs]: v });
+  const fd = ovsFields(ovsTarget.o).find((x) => x.k === f.dataset.ovs);
+  if (f.type === 'range' && fd) { f.style.setProperty('--p', ovsPct(fd, v) + '%'); f.parentElement.querySelector('output').textContent = ovsOut(fd, v); }
+  if (f.type === 'color') { const row = f.closest('.ovs-color'); row.querySelector('.ovs-swatch').style.setProperty('--sw', v); row.querySelector('.ovs-hex').value = v.toUpperCase(); }
+  ovsSet(f.dataset.ovs, v);
 });
 ovsModal.addEventListener('change', (e) => { if (e.target.matches('select[data-ovs], input[type=checkbox][data-ovs]')) e.target.dispatchEvent(new Event('input', { bubbles: true })); });
 ovsModal.addEventListener('click', (e) => {
   if (!ovsTarget) return;
-  if (e.target.closest('[data-ovs-reset]')) { ovsSave(ovsDefaults(ovsTarget.o)); ovsRender(); }
+  const seg = e.target.closest('[data-ovs-seg]');
+  if (seg) {
+    const wrap = seg.parentElement;
+    wrap.querySelectorAll('[data-ovs-seg]').forEach((b) => b.classList.toggle('on', b === seg));
+    if (wrap.classList.contains('ovs-seg')) wrap.style.setProperty('--i', [...wrap.querySelectorAll('[data-ovs-seg]')].indexOf(seg));
+    ovsSet(seg.dataset.ovsSeg, seg.dataset.v);
+    return;
+  }
+  const one = e.target.closest('[data-ovs-reset1]');
+  if (one) { e.preventDefault(); const k = one.dataset.ovsReset1; ovsSave({ ...ovsVals(ovsTarget.o), [k]: ovsDefaults(ovsTarget.o)[k] }); ovsRerender(); return; }
+  const sec = e.target.closest('[data-ovs-reset-sec]');
+  if (sec) {
+    const d = ovsDefaults(ovsTarget.o), v = { ...ovsVals(ovsTarget.o) };
+    for (const f of ovsSections(ovsTarget.o)[Number(sec.dataset.ovsResetSec)].fields) v[f.k] = d[f.k];
+    ovsSave(v); ovsRerender(); return;
+  }
+  const go = e.target.closest('[data-ovs-go]');
+  if (go) { ovsModal.querySelector(`.ovs-sec[data-sec="${go.dataset.ovsGo}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  const bg = e.target.closest('[data-ovs-bg]');
+  if (bg) {
+    const st = ovsModal.querySelector('.ovs-stage');
+    st.className = 'ovs-stage bg-' + bg.dataset.ovsBg;
+    ovsModal.querySelectorAll('[data-ovs-bg]').forEach((b) => b.classList.toggle('on', b === bg));
+    state.settings.ovsBg = bg.dataset.ovsBg; c1.settings.set({ ovsBg: bg.dataset.ovsBg });
+    return;
+  }
+  if (e.target.closest('[data-ovs-swap]')) { try { ovsModal.querySelector('iframe').contentWindow.postMessage({ type: 'co-swap' }, '*'); } catch {} return; }
+  if (e.target.closest('[data-ovs-reset]')) { ovsSave(ovsDefaults(ovsTarget.o)); ovsRerender(); }
   if (e.target.closest('[data-ovs-test]')) {
     if (ovsTarget.o.kind === 'counter') { const p = counterPrefs(ovsTarget.o); c1.tiktok.simulate('gift', p.gift, p.coins); } else c1.tiktok.simulate('gift');
-    ovsModal.querySelector('iframe').src = ovUrl(ovsTarget.o, null, true);
+    if (!ovsIsLive(ovsTarget.o)) ovsModal.querySelector('iframe').src = ovUrl(ovsTarget.o, null, true);
   }
-  if (e.target.closest('[data-ovs-cancel]')) { ovsSave(JSON.parse(ovsTarget.before)); ovsModal.classList.add('hidden'); }
-  if (e.target.closest('[data-ovs-ok]')) { ovsModal.classList.add('hidden'); toast('Overlay settings saved'); }
+  if (e.target.closest('[data-ovs-cancel]')) ovsClose(false);
+  if (e.target.closest('[data-ovs-ok]')) ovsClose(true);
 });
-ovsModal.addEventListener('mousedown', (e) => { if (e.target === ovsModal) ovsModal.classList.add('hidden'); });
+// Re-draws the fields (after a reset) but keeps the preview and scroll position.
+function ovsRerender() {
+  const box = ovsModal.querySelector('.ovs-fields'), y = box ? box.scrollTop : 0;
+  const { o } = ovsTarget, vals = ovsVals(o), defs = ovsDefaults(o);
+  ovsSections(o).forEach((sct, i) => {
+    const sec = ovsModal.querySelector(`.ovs-sec[data-sec="${i}"]`); if (!sec) return;
+    sec.querySelectorAll('.ovs-row').forEach((r) => r.remove());
+    sec.insertAdjacentHTML('beforeend', sct.fields.map((f) => ovsFieldHtml(f, vals[f.k], defs[f.k])).join(''));
+    sec.classList.add('no-anim');
+  });
+  ovsSync(vals);
+  if (box) box.scrollTop = y;
+}
+ovsModal.addEventListener('mousedown', (e) => { if (e.target === ovsModal) ovsClose(true); });
 
 /* ---- Follower Count ---- */
 const FOL_STYLES = 4;
@@ -719,7 +861,7 @@ folModal.innerHTML = `<form class="modal glass cust-modal" autocomplete="off">
       <div class="cust-group">
         <div class="cust-h">Text</div>
         <label class="crow"><span>Font</span><select class="select" name="font">
-          ${['Exo 2', 'Sora', 'Inter', 'Luckiest Guy', 'Arial', 'Impact', 'Segoe UI', 'Verdana', 'Trebuchet MS', 'Georgia', 'Comic Sans MS', 'Courier New'].map((f) => `<option>${f}</option>`).join('')}</select></label>
+          ${['Exo 2', 'Sora', 'Inter', 'Luckiest Guy', 'Fredoka', 'Arial', 'Impact', 'Segoe UI', 'Verdana', 'Trebuchet MS', 'Georgia', 'Comic Sans MS', 'Courier New'].map((f) => `<option>${f}</option>`).join('')}</select></label>
         <label class="crow"><span>Font size</span><input type="range" name="size" min="10" max="100"><output data-show="size"></output></label>
         <label class="crow"><span>Line spacing</span><input type="range" name="lh" min="10" max="100"><output data-show="lh"></output></label>
         <label class="crow"><span>Letter spacing</span><input type="range" name="ls" min="0" max="100"><output data-show="ls"></output></label>
