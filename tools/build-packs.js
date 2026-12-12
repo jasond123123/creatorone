@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const MODELS = path.join(__dirname, '..', 'src', 'overlays', 'games', 'models');
 const GAMES = path.join(__dirname, '..', 'src', 'overlays', 'games');
 const out = process.argv[2] || path.join(__dirname, '..', 'dist-packs'); fs.mkdirSync(out, { recursive: true });
-const PREFIX = { 'clear-snow': ['map_snow_', 'pusher_'], 'cut-grass': ['map_grass_', 'trimmer_'], 'clean-skyscraper': ['map_sky_', 'tool_', 'tex/dirtmask'], 'vacuum-marshmallows': ['map_marsh_', 'vac_'], 'drain-volcano': ['map_volcano_', 'cannon_'], 'drink-water': ['map_island_', 'straw_'] };
+const PREFIX = { 'clear-snow': ['map_snow_', 'pusher_', 'tex/snowfield'], 'cut-grass': ['map_grass_', 'trimmer_'], 'clean-skyscraper': ['map_sky_', 'tool_', 'tex/dirtmask'], 'vacuum-marshmallows': ['map_marsh_', 'vac_'], 'drain-volcano': ['map_volcano_', 'cannon_'], 'drink-water': ['map_island_', 'straw_', 'kraken', 'tex/sky_', 'tex/straw_stripes', 'tex/k'] };
 const all = (d, base = '') => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? all(path.join(d, e.name), base + e.name + '/') : [base + e.name]));
 const files = all(MODELS);
 function glbAssets(file) { // asset names referenced by map empties (glTF extras)
