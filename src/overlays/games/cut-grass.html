@@ -141,7 +141,7 @@ function setCell(i) {
   SC.set(s, tall ? 0.08 + h * H * (0.8 + tint[i] * 0.35) : 0.035, s);
   grass.setMatrixAt(i, M4.compose(V, Q, SC));
   if (glow && tall) C.setRGB(4, 3.6, 0.9);
-  else if (tall) { const y = tint[i]; C.setRGB(y * (0.9 + (y - 0.85) * 1.6), y, 0.85); }
+  else if (tall) { const y = tint[i]; C.setRGB(0.5 * y + (y - 0.85) * 0.5, 0.92 * y, 0.42); }
   else C.setRGB(3.4 * tint[i], 3.3, 1.8);
   grass.setColorAt(i, C);
 }
