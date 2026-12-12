@@ -3,6 +3,24 @@
 // HUD, menus, levels, SAVE?/reset, jail, effects, Lucky Wheel and the link to CreatorOne.
 import * as THREE from './vendor/three.module.js';
 export { THREE };
+import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
+const _gltf = new GLTFLoader(), _models = {};
+// Blender-made models live in ./models/<name>.glb. Returns a fresh clone each call (null if it fails to load).
+export function loadModel(name) {
+  if (!_models[name]) _models[name] = _gltf.loadAsync(`models/${name}.glb`).then((g) => { g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g.scene; }).catch((e) => { console.warn('model', name, e && e.message); return null; });
+  return _models[name].then((s) => (s ? s.clone(true) : null));
+}
+// Put a Blender model into an existing group, replacing the placeholder that is already there.
+// A Blender map: unique geometry plus empties tagged {asset} that get the shared asset_<name>.glb models.
+export function loadMap(name) {
+  return _gltf.loadAsync(`models/${name}.glb`).then((g) => {
+    const root = g.scene, spots = [];
+    root.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.castShadow = !/ground|yard|road|walk|patio|hill|mountain/.test(o.name); } if (o.userData && o.userData.asset) spots.push(o); });
+    for (const o of spots) loadModel('asset_' + o.userData.asset).then((m) => { if (m) o.add(m); });
+    return root;
+  }).catch((e) => { console.warn('map', name, e && e.message); return null; });
+}
+export function swapModel(group, name) { loadModel(name).then((m) => { if (!m) return; group.clear(); group.add(m); }); return group; }
 
 const CO = window.CO;
 const $ = (s) => document.querySelector(s);

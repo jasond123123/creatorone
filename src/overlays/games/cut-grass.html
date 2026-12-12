@@ -1,0 +1,230 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Cut the Grass</title>
+<link rel="stylesheet" href="../overlay.css">
+</head><body>
+<script src="../overlay.js"></script>
+<script src="ps-data.js"></script>
+<script type="module">
+import { createGame, THREE, canvasTex, mat, box, rand, smoothNoise, loadModel, swapModel, loadMap } from './psgame.js';
+
+const LEVELS = [
+  { name: 'Back Yard', tool: 'Sprout 18V Compact Trimmer', amount: 1e6, size: 30, h: 0.32, house: 'bungalow', sky: ['#7fb8ec', '#dff0ff'] },
+  { name: 'Summer Growth', tool: 'Sprout 18V Compact Trimmer', amount: 1.5e6, size: 36, h: 0.42, house: 'bungalow2', sky: ['#6fb0ef', '#e8f4ff'] },
+  { name: 'Thick Lawn', tool: 'Sprout 18V Compact Trimmer', amount: 2e6, size: 42, h: 0.55, house: 'twostorey', sky: ['#7ab3e3', '#f2efe0'] },
+  { name: 'Overgrown', tool: 'Ranger 31cc Pro Trimmer', amount: 3e6, size: 48, h: 0.75, house: 'porch', sky: ['#8aa9c9', '#e4ebef'] },
+  { name: 'Wild Meadow', tool: 'Ranger 31cc Pro Trimmer', amount: 4e6, size: 56, h: 1.05, house: 'mansion', sky: ['#6aa6e6', '#fff3d6'] },
+];
+const N = 120;                       // grass cells per side
+let gH, gSum0 = 1, grass, worldGroup, toolGroup, spinner, size = 30, cell = 0.25, glow = false;
+const yaw = new Float32Array(N * N), jit = new Float32Array(N * N * 2), tint = new Float32Array(N * N);
+const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SC = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), C = new THREE.Color();
+const dirty = new Set();
+
+const game = createGame({
+  id: 'cut-grass', name: 'Cut the Grass', counter: 'Grass', verb: 'CUT', nightMode: true,
+  logoHtml: '<span style="color:#fff">CUT THE</span><small style="color:#c8f59a">\u{1F33F} \u{1F33F} \u{1F33F}</small><span style="color:#b7f27a;font-size:110px">GRASS</span>',
+  winGhost: 'LAWN COMPLETE!', winText: 'Every lawn is cut. Great job!',
+  css: ':root{--o:#1d4d1f;--accent:#8fe35a}',
+  levels: LEVELS, tornadoName: 'GRASS TWISTER!', debrisColor: 0x4caf3c, removeColor: '#8fe35a',
+  init(G) {
+    worldGroup = new THREE.Group(); G.scene.add(worldGroup);
+    // one tuft = 7 bent blades, coloured dark at the root and bright at the tip
+    const pos = [], col = [], nor = [];
+    for (let b = 0; b < 7; b++) {
+      const a = (b / 7) * Math.PI * 2 + rand(-0.3, 0.3), r = rand(0.05, 0.42), ox = Math.cos(a) * r, oz = Math.sin(a) * r;
+      const fa = rand(0, Math.PI), w = rand(0.05, 0.08), lean = rand(0.1, 0.35), dx = Math.cos(fa) * w, dz = Math.sin(fa) * w;
+      const bx = Math.cos(a) * lean, bz = Math.sin(a) * lean, h = rand(0.75, 1);
+      const p0 = [ox - dx, 0, oz - dz], p1 = [ox + dx, 0, oz + dz], m0 = [ox - dx * 0.7 + bx * 0.35, h * 0.55, oz - dz * 0.7 + bz * 0.35], m1 = [ox + dx * 0.7 + bx * 0.35, h * 0.55, oz + dz * 0.7 + bz * 0.35], tp = [ox + bx, h, oz + bz];
+      const tri = (A, B, Cc, ca, cb, cc) => { pos.push(...A, ...B, ...Cc); col.push(ca, ca, ca, cb, cb, cb, cc, cc, cc); nor.push(0, 1, 0, 0, 1, 0, 0, 1, 0); };
+      tri(p0, p1, m1, 0.4, 0.4, 0.72); tri(p0, m1, m0, 0.4, 0.72, 0.72); tri(m0, m1, tp, 0.72, 0.72, 0.95);
+    }
+    const tg = new THREE.BufferGeometry();
+    tg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); tg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    const cArr = new Float32Array(col.length); for (let i = 0; i < col.length; i += 3) { cArr[i] = col[i] * 0.55; cArr[i + 1] = col[i + 1]; cArr[i + 2] = col[i + 2] * 0.35; }
+    tg.setAttribute('color', new THREE.BufferAttribute(cArr, 3));
+    grass = new THREE.InstancedMesh(tg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), N * N);
+    grass.instanceMatrix.setUsage(THREE.DynamicDrawUsage); grass.frustumCulled = false; grass.receiveShadow = true;
+    for (let i = 0; i < N * N; i++) { yaw[i] = rand(0, Math.PI * 2); jit[i * 2] = rand(-0.4, 0.4); jit[i * 2 + 1] = rand(-0.4, 0.4); tint[i] = rand(0.85, 1.1); grass.setColorAt(i, C.setRGB(1, 1, 1)); }
+    G.scene.add(grass);
+    gH = new Float32Array(N * N);
+    toolGroup = new THREE.Group(); G.toolHolder.add(toolGroup);
+  },
+  buildLevel(G, i) { buildYard(G, i); fillGrass(i); buildTool(i); G.setTool(LEVELS[i].tool); glow = false; if (i === 3) G.msg('PRO TRIMMER EQUIPPED', 'w'); },
+  spawn(G, i) { return { pos: new THREE.Vector3(0, 0, size / 2 - 3), yaw: 0, pitch: -0.42 }; },
+  bounds() { return [-size / 2 + 0.6, size / 2 - 0.6, -size / 2 + 0.6, size / 2 - 0.6]; },
+  menuCam(G) { G.S.pos.set(-size / 2 + 3, 0.3, size / 2 - 3); G.S.yaw = -0.55; G.S.pitch = -0.12; },
+  applyAmount(G, d) {
+    const S = G.S, per = S.total / gSum0;
+    let need = Math.abs(d) / per, done = 0, guard = 0;
+    while (need - done > 1e-4 && guard++ < 600) {
+      const cx = Math.floor(rand(0, N)), cz = Math.floor(rand(0, N)), r = Math.floor(rand(3, 10));
+      for (let z = cz - r; z <= cz + r && need - done > 1e-4; z++) for (let x = cx - r; x <= cx + r; x++) {
+        if (x < 0 || z < 0 || x >= N || z >= N || (x - cx) ** 2 + (z - cz) ** 2 > r * r) continue;
+        const i = z * N + x;
+        if (d < 0) { const take = Math.min(gH[i], need - done); gH[i] -= take; done += take; }
+        else { const add = Math.min(1 - gH[i], need - done); gH[i] += add; done += add; }
+        dirty.add(i);
+        if (need - done <= 1e-4) break;
+      }
+    }
+    if (d < 0) G.addCleared(done * per);
+    flush(); return done * per;
+  },
+  onNight(G, on) { G.renderer.toneMappingExposure = on ? 0.65 : 1.05; if (on) { G.scene.background = new THREE.Color('#0d1a2e'); if (G.scene.fog) G.scene.fog.color.set('#0d1a2e'); } else sky(G, G.S.level); },
+  update(G, dt, t) {
+    const S = G.S, work = S.working;
+    toolGroup.scale.setScalar(S.toolScale);
+    spinner.rotation.y += dt * (work ? 55 : 6);
+    toolGroup.position.y += ((work ? -0.05 : 0) - toolGroup.position.y) * Math.min(1, dt * 10);
+    toolGroup.rotation.z = work ? Math.sin(t * 9) * 0.06 : toolGroup.rotation.z * 0.9;
+    if (work && dt > 0) {
+      const R = (S.level >= 3 ? 1.0 : 0.72) * S.toolScale, dist = Math.min(4.5, Math.max(1.3, 1.65 / Math.tan(Math.max(0.2, 0.47 - S.pitch)))) * Math.max(1, S.toolScale * 0.8);
+      const fx = -Math.sin(S.yaw), fz = -Math.cos(S.yaw), sw = Math.sin(t * 9) * 0.35;
+      const cx = S.pos.x + fx * dist + Math.cos(S.yaw) * sw, cz = S.pos.z + fz * dist - Math.sin(S.yaw) * sw;
+      const per = S.total / gSum0, rr = Math.ceil(R / cell);
+      const ix0 = Math.round((cx + size / 2) / cell - 0.5), iz0 = Math.round((cz + size / 2) / cell - 0.5);
+      let cut = 0;
+      for (let z = iz0 - rr; z <= iz0 + rr; z++) for (let x = ix0 - rr; x <= ix0 + rr; x++) {
+        if (x < 0 || z < 0 || x >= N || z >= N) continue;
+        const wx = (x + 0.5) * cell - size / 2, wz = (z + 0.5) * cell - size / 2;
+        if ((wx - cx) ** 2 + (wz - cz) ** 2 > R * R) continue;
+        const i = z * N + x; if (gH[i] <= 0) continue;
+        const take = Math.min(gH[i], dt * 3.2); gH[i] -= take; cut += take; dirty.add(i);
+      }
+      if (cut > 0) { G.addCleared(cut * per); flush(); }
+    }
+    const want = S.left > 0 && S.left < S.total * 0.04;
+    if (want !== glow) { glow = want; if (glow && S.left > S.total * 0.005) G.msg('Almost done! The last patches are glowing', 'w'); for (let i = 0; i < N * N; i++) if (gH[i] > 0) dirty.add(i); flush(); }
+  },
+});
+
+/* ---------- grass field ---------- */
+function setCell(i) {
+  const x = i % N, z = (i / N) | 0, h = gH[i], H = LEVELS[game.S.level].h;
+  V.set((x + 0.5 + jit[i * 2]) * cell - size / 2, 0.01, (z + 0.5 + jit[i * 2 + 1]) * cell - size / 2);
+  Q.setFromAxisAngle(UP, yaw[i]);
+  const s = cell * 1.25, tall = h > 0.01;
+  SC.set(s, tall ? 0.05 + h * H : 0.03, s);
+  grass.setMatrixAt(i, M4.compose(V, Q, SC));
+  if (glow && tall) C.setRGB(2.2, 2.1, 0.6);
+  else if (tall) C.setRGB(0.85 * tint[i], 0.78 * tint[i], 0.8);
+  else C.setRGB(1.05 * tint[i], 1.35, 0.55);
+  grass.setColorAt(i, C);
+}
+function flush() {
+  for (const i of dirty) setCell(i); dirty.clear();
+  grass.instanceMatrix.needsUpdate = true; grass.instanceColor.needsUpdate = true;
+  let s = 0; for (let i = 0; i < N * N; i++) s += gH[i];
+  const g = game.S; g.left = g.total * (s / gSum0); if (g.left < g.total * 0.0005) g.left = 0;
+}
+function fillGrass(lv) {
+  let s = 0;
+  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { const h = 0.8 + smoothNoise(x * 0.09 + lv * 7, z * 0.09) * 0.25; gH[z * N + x] = h; s += h; dirty.add(z * N + x); }
+  gSum0 = s; flush();
+}
+
+/* ---------- yard ---------- */
+const lawnTex = canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#4f9a2e'; x.fillRect(0, 0, w, h); for (let i = 0; i < 5000; i++) { const v = Math.random(); x.fillStyle = v < 0.5 ? 'rgba(40,110,30,.6)' : 'rgba(120,190,70,.5)'; x.fillRect(Math.random() * w, Math.random() * h, 2, 3); } }, [10, 10]);
+const woodTex = canvasTex(128, 256, (x, w, h) => { x.fillStyle = '#9a6b3f'; x.fillRect(0, 0, w, h); for (let i = 0; i < 60; i++) { x.strokeStyle = `rgba(70,40,20,${rand(0.15, 0.4)})`; x.beginPath(); const xx = Math.random() * w; x.moveTo(xx, 0); x.bezierCurveTo(xx + rand(-6, 6), h / 3, xx + rand(-6, 6), h * 2 / 3, xx, h); x.stroke(); } });
+const mats = {}; const hm = (c) => mats[c] || (mats[c] = mat(c));
+function sky(G, lv) {
+  const [top, bot] = LEVELS[lv].sky;
+  G.scene.background = canvasTex(16, 256, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, top); g.addColorStop(0.6, bot); g.addColorStop(1, bot); x.fillStyle = g; x.fillRect(0, 0, w, h); });
+  G.scene.fog = new THREE.Fog(new THREE.Color(bot), 60, 220);
+}
+function buildYard(G, lv) {
+  const L = LEVELS[lv]; size = L.size; cell = size / N; worldGroup.clear(); sky(G, lv);
+  // the whole yard, houses and neighbourhood are a Blender map; the old built-in yard is only a fallback
+  const want = lv; loadMap('map_grass_' + (lv + 1)).then((m) => { if (game.S.level !== want) return; if (m) worldGroup.add(m); else buildYardOld(G, lv); });
+}
+function buildYardOld(G, lv) {
+  const L = LEVELS[lv];
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), mat(0xffffff, { x: { map: lawnTex }, r: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; worldGroup.add(ground);
+  const under = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat(0x7cc24a, { r: 1 })); under.rotation.x = -Math.PI / 2; under.position.y = 0.005; under.receiveShadow = true; worldGroup.add(under);
+  // wooden fence round the yard (Blender fence panels, 2 m each)
+  for (const [ax, sd] of [['x', -1], ['x', 1], ['z', -1], ['z', 1]]) for (let p = -size / 2 + 1; p < size / 2; p += 2) {
+    const f = new THREE.Group(); if (ax === 'x') { f.rotation.y = Math.PI / 2; f.position.set(sd * size / 2, 0, p); } else f.position.set(p, 0, sd * size / 2);
+    worldGroup.add(swapModel(f, 'fence_panel'));
+  }
+  // the house behind you and neighbours beyond the fence
+  const main = house(L.house); main.position.set(0, 0, size / 2 + 9); main.rotation.y = Math.PI; worldGroup.add(main);
+  const others = ['bungalow', 'bungalow2', 'twostorey', 'porch'];
+  for (let k = 0; k < 6; k++) { const h = house(others[(k + lv) % 4]); const side = k < 3 ? -1 : 1; h.position.set(side * (size / 2 + 12), 0, -size / 2 + (k % 3) * size / 2.4 + 4); h.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2; worldGroup.add(h); }
+  for (let k = 0; k < 4; k++) { const h = house(others[(k + lv + 1) % 4]); h.position.set(-size / 2 + 6 + k * (size / 3.2), 0, -size / 2 - 13); worldGroup.add(h); }
+  // trees, bushes and hills
+  for (let k = 0; k < 26; k++) { const t = tree(); const a = rand(0, Math.PI * 2), d = size / 2 + rand(3, 40); t.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); if (Math.abs(t.position.x) < size / 2 + 2 && Math.abs(t.position.z) < size / 2 + 2) continue; t.scale.setScalar(rand(0.8, 1.5)); worldGroup.add(t); }
+  for (let k = 0; k < 4; k++) { const t = tree(); t.position.set((k % 2 ? 1 : -1) * (size / 2 - 1.5), 0, (k < 2 ? -1 : 1) * (size / 2 - 1.5) * 0.9); t.scale.setScalar(1.1); worldGroup.add(t); }
+  for (let k = 0; k < 10; k++) { const hl = new THREE.Mesh(new THREE.SphereGeometry(rand(40, 80), 16, 8), mat(lv === 4 ? 0x86b04a : 0x5e9a3c, { r: 1 })); hl.scale.y = 0.28; hl.position.set(rand(-220, 220), -6, -rand(110, 200) * (k % 3 ? 1 : -1)); worldGroup.add(hl); }
+  if (lv === 4) for (let k = 0; k < 40; k++) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 4), mat([0xffe14a, 0xffffff, 0xd94fd0, 0xff7a3d][k % 4])); f.position.set(rand(-size / 2, size / 2), 1.05 * LEVELS[4].h + 0.1, rand(-size / 2, size / 2)); f.userData.flower = true; worldGroup.add(f); }
+}
+function house(kind) { return swapModel(houseBox(kind), 'house_' + kind); }
+function houseBox(kind) {
+  const g = new THREE.Group();
+  const conf = {
+    bungalow: { W: 11, H: 3.2, D: 8, wall: 0xf1e6cf, roof: 0x8b3a2b, rows: 1 },
+    bungalow2: { W: 11, H: 3.2, D: 8, wall: 0xcfe0ea, roof: 0x4a5560, rows: 1 },
+    twostorey: { W: 12, H: 6.2, D: 9, wall: 0xe9dcc2, roof: 0x6b3b2b, rows: 2 },
+    porch: { W: 12, H: 6.2, D: 9, wall: 0x4f555c, roof: 0x2a2e33, rows: 2, porch: true },
+    mansion: { W: 20, H: 7.4, D: 11, wall: 0xf6f4ef, roof: 0x3b4048, rows: 2, cols: true },
+  }[kind];
+  const { W, H, D } = conf;
+  g.add(box(W, H, D, hm(conf.wall), 0, H / 2, 0));
+  const sh = new THREE.Shape(); sh.moveTo(-D / 2 - 0.6, 0); sh.lineTo(D / 2 + 0.6, 0); sh.lineTo(0, D * 0.38); sh.closePath();
+  const rg = new THREE.ExtrudeGeometry(sh, { depth: W + 1, bevelEnabled: false }); rg.translate(0, 0, -(W + 1) / 2); rg.rotateY(Math.PI / 2);
+  const roof = new THREE.Mesh(rg, hm(conf.roof)); roof.position.y = H; g.add(roof);
+  const winM = mat(0x2d4258, { r: 0.15, m: 0.3 }), frame = hm(0xffffff);
+  g.add(box(1.2, 2.2, 0.1, hm(conf.porch ? 0x9b2b25 : 0x5a3b26), 0, 1.1, D / 2 + 0.04));
+  for (let r = 0; r < conf.rows; r++) for (let c = -2; c <= 2; c++) { if (r === 0 && c === 0) continue; const x = c * W / 5.5; g.add(box(1.4, 1.4, 0.08, frame, x, 1.7 + r * 3, D / 2 + 0.02)); g.add(box(1.2, 1.2, 0.1, winM, x, 1.7 + r * 3, D / 2 + 0.04)); }
+  if (conf.porch) { g.add(box(W, 0.3, 2.6, hm(0x6a6f75), 0, 0.15, D / 2 + 1.3)); g.add(box(W, 0.2, 2.8, hm(0x2a2e33), 0, 3.1, D / 2 + 1.3)); for (const x of [-W / 2 + 0.3, -2, 2, W / 2 - 0.3]) g.add(box(0.25, 3, 0.25, hm(0xffffff), x, 1.6, D / 2 + 2.5)); }
+  if (conf.cols) { g.add(box(9, 0.4, 3.4, hm(0xe2ded6), 0, 0.2, D / 2 + 1.7)); g.add(box(9.4, 0.6, 3.6, hm(0xf6f4ef), 0, H - 0.3, D / 2 + 1.7)); for (let c = -2; c <= 2; c++) { const col = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, H - 0.6, 14), hm(0xffffff)); col.position.set(c * 2.1, (H - 0.6) / 2, D / 2 + 3); g.add(col); } }
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return g;
+}
+function tree() { return swapModel(treeBox(), Math.random() < 0.5 ? 'tree_leafy_a' : 'tree_leafy_b'); }
+function treeBox() {
+  const g = new THREE.Group();
+  const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.35, 3.2, 7), hm(0x6b4a2e)); tr.position.y = 1.6; tr.castShadow = true; g.add(tr);
+  const leaf = hm([0x2f7a2c, 0x3d8f34, 0x2b6b2e][Math.floor(Math.random() * 3)]);
+  for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(new THREE.IcosahedronGeometry(rand(1.3, 2), 0), leaf); s.position.set(rand(-1, 1), 4 + rand(-0.4, 1), rand(-1, 1)); s.castShadow = true; g.add(s); }
+  return g;
+}
+
+/* ---------- string trimmer ---------- */
+function buildTool(lv) {
+  toolGroup.clear();
+  const pro = lv >= 3, body = mat(pro ? 0xf0a21c : 0xf4c625, { r: 0.45 }), dark = mat(0x1c1f22, { r: 0.5 }), metal = mat(0x9aa2aa, { m: 0.7, r: 0.35 });
+  const top = new THREE.Vector3(0.5, -0.5, -0.55), head = new THREE.Vector3(0.0, -0.78, -1.55);
+  const d = head.clone().sub(top), len = d.length();
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, len, 10), pro ? metal : dark);
+  shaft.position.copy(top).addScaledVector(d, 0.5); shaft.quaternion.setFromUnitVectors(UP, d.clone().normalize()); toolGroup.add(shaft);
+  // motor / battery pack at the top
+  const motor = new THREE.Group(); motor.position.copy(top); motor.quaternion.copy(shaft.quaternion);
+  motor.add(box(0.13, 0.22, 0.14, body, 0, 0.1, 0)); motor.add(box(0.1, 0.12, 0.15, dark, 0, -0.05, 0));
+  if (pro) { motor.add(box(0.26, 0.2, 0.18, dark, 0.06, 0.24, 0)); const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 10), mat(0xd23a2a)); cap.position.set(-0.1, 0.25, 0); motor.add(cap); }
+  toolGroup.add(motor);
+  // loop handle part-way down
+  const hp = top.clone().addScaledVector(d, 0.22), loop = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.018, 8, 18, Math.PI * 1.3), body);
+  loop.position.copy(hp); loop.quaternion.copy(shaft.quaternion); loop.rotateX(Math.PI / 2); loop.rotateZ(-0.3); toolGroup.add(loop);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.16, 10), dark); grip.position.copy(hp).add(new THREE.Vector3(0, 0.14, 0.02)); toolGroup.add(grip);
+  // cutting head: guard, spool and spinning line
+  const hg = new THREE.Group(); hg.position.copy(head); toolGroup.add(hg);
+  const guard = new THREE.Mesh(new THREE.CylinderGeometry(pro ? 0.32 : 0.26, pro ? 0.32 : 0.26, 0.05, 20, 1, true, Math.PI * 0.1, Math.PI), body); guard.material = body.clone(); guard.material.side = THREE.DoubleSide; guard.position.y = 0.06; guard.rotation.y = Math.PI; hg.add(guard);
+  hg.add(box(0.1, 0.12, 0.1, dark, 0, 0.12, 0));
+  spinner = new THREE.Group(); hg.add(spinner);
+  const spool = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.07, 0.07, 14), body); spinner.add(spool);
+  const line = mat(0xffffff, { r: 0.4 }); const L = pro ? 0.62 : 0.46;
+  for (const a of [0, Math.PI]) { const l = box(L, 0.018, 0.018, line, Math.cos(a) * L / 2, -0.02, Math.sin(a) * L / 2); spinner.add(l); }
+  const blur = new THREE.Mesh(new THREE.CircleGeometry(L, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide })); blur.rotation.x = -Math.PI / 2; blur.position.y = -0.02; spinner.add(blur);
+  toolGroup.position.set(0, 0, 0); toolGroup.rotation.set(0, 0, 0);
+  toolGroup.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+  // swap in the Blender model once it has loaded
+  const want = lv; loadModel(pro ? 'trimmer_pro' : 'trimmer_sprout').then((m) => {
+    if (!m || game.S.level !== want) return;
+    toolGroup.clear(); m.traverse((o) => { if (o.isMesh) o.castShadow = false; }); toolGroup.add(m);
+    spinner = m.getObjectByName('spinner') || spinner;
+    const sp = spinner; const blur = new THREE.Mesh(new THREE.CircleGeometry(pro ? 0.6 : 0.45, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide })); blur.rotation.x = -Math.PI / 2; sp.add(blur);
+  });
+}
+game.start();
+</script>
+</body></html>
