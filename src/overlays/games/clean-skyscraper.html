@@ -34,7 +34,7 @@ const N4 = [[0, 0, 1], [1, 0, 0], [0, 0, -1], [-1, 0, 0]], T4 = [[1, 0, 0], [0, 
 
 const game = createGame({
   id: 'clean-skyscraper', name: 'Clean the Skyscraper', counter: 'Dirt', verb: 'CLEAN', nightMode: true, eyeHeight: 1.62,
-  logoHtml: '<span style="color:#fff">CLEAN THE</span><span style="color:#bfe8ff;font-size:96px">SKYSCRAPER</span>',
+  logoHtml: '<span style="color:#fff">CLEAN THE</span><br><span style="color:#bfe8ff;font-size:96px">SKYSCRAPER</span>',
   winGhost: 'SPARKLING!', winText: 'Every tower shines. The city has never looked this clean!',
   css: `:root{--o:#123e66;--accent:#7fd3ff}
     #info{position:fixed;right:22px;top:20px;z-index:3;min-width:230px;padding:14px 18px;border-radius:16px;background:linear-gradient(180deg,rgba(40,140,230,.92),rgba(20,90,170,.92));border:3px solid #bfe6ff;box-shadow:0 8px 24px rgba(0,0,0,.35);font-family:'Luckiest Guy',Sora;color:#fff}
@@ -333,7 +333,7 @@ function tick(G, dt, t) {
   });
   // tool animation + work
   const T = curTool(), working = S.working && S.state === 'play';
-  toolGroup.visible = !G.fxOn('theft'); toolGroup.scale.setScalar((G.fxOn('shrink') ? 0.55 : 1) * (S.toolScale || 1));
+  toolGroup.visible = !G.fxOn('theft') && S.state !== 'menu'; cradle.visible = S.state !== 'menu'; toolGroup.scale.setScalar((G.fxOn('shrink') ? 0.55 : 1) * (S.toolScale || 1));
   toolGroup.position.set(working ? Math.sin(t * 7) * 0.05 : 0, working ? Math.cos(t * 7) * 0.03 : 0, 0);
   if (spinner) spinner.rotateZ(dt * (working ? 30 : 3));
   if (toolTemp && !G.fxOn('randtool')) { toolTemp = null; equip(G, toolKey); G.msg('The random tool ran out', 'w'); }
@@ -378,7 +378,7 @@ function tick(G, dt, t) {
     if (e.t >= 1) { G.scene.remove(e.g); fx.eggs.splice(i, 1); brush(e.f, e.s, e.y, 0.8 + Math.random() * 0.5 * prank(), (c, j, k) => { c[j + 2] = Math.min(1, c[j + 2] + Math.min(1, k * 2)); }); }
   }
   // golden chains rescue
-  if (fx.chains) { const c = fx.chains; c.t += dt; cradlePos(c.g.position); c.g.rotation.y = C.f * Math.PI / 2; c.g.position.y += Math.max(0, 30 - c.t * 40); c.g.children[0].material.opacity = 0.25 * Math.max(0, 1 - Math.max(0, c.t - 3) / 1.5); if (c.t > 4.5) { G.scene.remove(c.g); fx.chains = null; } }
+  if (fx.chains) { const c = fx.chains; c.t += dt; cradlePos(c.g.position); c.g.rotation.y = C.f * Math.PI / 2; c.g.position.y += Math.max(0, 30 - c.t * 40); c.g.children[0].material.opacity = 0.25 * Math.max(0, 1 - Math.max(0, c.t - 5) / 1.5); if (c.t > 6.5) { G.scene.remove(c.g); fx.chains = null; } }
   // dirt textures, totals, windows, HUD
   checkWindows(G);
   const xr = S.left > 0 && S.left < S.total * 0.03 ? 1 : 0;
