@@ -23,7 +23,7 @@ const VACS = [
 ];
 const UPG = { can: { name: 'Bigger canister', d: '+50% canister space per level', prices: [2000, 6000, 15000] }, suck: { name: 'Stronger suction', d: '+30% suction per level', prices: [2500, 7500, 18000] } };
 const MAXP = 18000, PIECES = [7000, 9000, 11000, 13000, 15000], PR = 0.065, CELL = 0.2;
-const COLS = [[1, 0.72, 0.8], [0.72, 1, 0.86], [1, 0.97, 0.88], [1, 0.92, 0.6], [1, 1, 1], [0.85, 0.8, 1]].map((c) => new THREE.Color(...c));
+const COLS = [[1, 0.62, 0.74], [0.6, 0.92, 0.72], [1, 0.95, 0.62], [1, 0.98, 0.94], [1, 0.75, 0.82], [0.72, 0.95, 0.8]].map((c) => new THREE.Color(...c));
 let L, W = 30, D = 22, world, toolGroup, mesh, unitPer = 17.5, frac = 0;
 const P = { x: new Float32Array(MAXP), y: new Float32Array(MAXP), z: new Float32Array(MAXP), vy: new Float32Array(MAXP), st: new Uint8Array(MAXP), t: new Float32Array(MAXP), ry: new Float32Array(MAXP), rx: new Float32Array(MAXP) };
 // st: 0 dead, 1 resting, 2 falling, 3 being sucked in
@@ -206,11 +206,14 @@ function deliver(G, all) {
 }
 
 /* ---------- Christmas Nightmare ---------- */
+// windows and hanging lamps go dark during the blackout, the fairy lights stay on
+function dimLamps(k) { world && world.traverse((o) => { const m = o.material; if (!m || !/^m_(glass_ext|bulb)$/.test(m.name)) return; if (m.userData.e0 == null) m.userData.e0 = m.emissiveIntensity; m.emissiveIntensity = m.userData.e0 * k; m.color.setScalar(k < 1 ? 0.15 : 1); }); }
+window.__vm = { get creature() { return creature; } };
 function startNightmare(G) {
-  DEF.hemiI = 0.12; DEF.sunI = 0.05;
+  DEF.hemiI = 0.05; DEF.sunI = 0.02; G.scene.environmentIntensity = 0.04;
   if (!creature) { creature = new THREE.Group(); G.scene.add(creature); loadModel('asset_creature').then((m) => m && creature && creature.add(m)); }
   const a = rand(0, 6.28); creature.position.set(Math.max(-W / 2 + 2, Math.min(W / 2 - 2, S.pos.x + Math.cos(a) * 12)), 11, Math.max(-D / 2 + 2, Math.min(D / 2 - 2, S.pos.z + Math.sin(a) * 12))); creature.userData = { vy: 0, t: 0 }; creature.scale.setScalar(1);
-  spot.intensity = 400; glow.intensity = 30;
+  spot.intensity = 400; glow.intensity = 2.5; dimLamps(0.12);
   G.big('THE CHRISTMAS NIGHTMARE!', '#ff3b3b', null, { line: 'Send a Save before it reaches you!' }, 3500);
 }
 function banish(G) {
@@ -223,7 +226,7 @@ function banish(G) {
   creature.userData.banish = 0;
 }
 function endNightmare(G, instant) {
-  DEF.hemiI = 1.25; DEF.sunI = 1.2; spot.intensity = 0; glow.intensity = 0;
+  DEF.hemiI = 1.25; DEF.sunI = 1.2; G.scene.environmentIntensity = 0.55; dimLamps(1); spot.intensity = 0; glow.intensity = 0;
   if (creature) { G.scene.remove(creature); creature = null; } if (portal) { G.scene.remove(portal); portal = null; }
 }
 
@@ -255,9 +258,9 @@ function tick(G, dt, t) {
     else {
       if (c.position.y > 0) { u.vy -= 18 * dt; c.position.y = Math.max(0, c.position.y + u.vy * dt); }
       else if (S.reset) { const left = Math.max(1, S.reset.t + 1), dx = S.pos.x - c.position.x, dz = S.pos.z - c.position.z, d = Math.hypot(dx, dz); const sp = Math.max(0.4, (d - 1.2) / left); if (d > 1.2) { c.position.x += dx / d * sp * dt; c.position.z += dz / d * sp * dt; } c.position.y = Math.abs(Math.sin(t * 6)) * 0.12; }
-      c.lookAt(S.pos.x, c.position.y, S.pos.z); c.rotateY(Math.PI);
+      c.lookAt(S.pos.x, c.position.y, S.pos.z);
     }
-    spot.position.set(c.position.x, 11, c.position.z); spot.target.position.copy(c.position); glow.position.set(c.position.x, 1.2, c.position.z);
+    spot.position.set(c.position.x, 11, c.position.z); spot.target.position.copy(c.position); glow.position.set(c.position.x, 0.25, c.position.z);
   }
   if (!S.reset && creature && creature.userData.banish == null && S.state === 'play') endNightmare(G);
   if (!tick.n || t - tick.n > 0.15) { tick.n = t; drawHud(G); }
