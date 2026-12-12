@@ -143,6 +143,7 @@ export function createGame(def) {
   G.cust = (k) => (k in (S.cfg.customize || {}) ? S.cfg.customize[k] : custDef[k]);
   G.set = (k) => (k in (S.cfg.settings || {}) ? S.cfg.settings[k] : setDef[k]);
   G.evDef = (k) => DATA.events.find((e) => e.k === k);
+  G.diffMult = () => { const f = (DATA.customize || []).find((x) => x.k === 'difficulty'); const o = f && f.options.find((x) => x[0] === G.cust('difficulty')); return (o && +o[3]) || 1; };
   function applyCfg(all) {
     const c = (all || {})[def.id] || {};
     S.cfg = { mappings: c.mappings || [], customize: c.customize || {}, settings: c.settings || {}, wheels: c.wheels || [] };
@@ -257,7 +258,7 @@ export function createGame(def) {
   function startRun() { S.level = 0; S.shields = 0; S.cleared = 0; if (def.onNewRun) def.onNewRun(G); startLevel(0); resume(); }
   function startLevel(i) {
     S.level = i; const L = def.levels[i];
-    S.total = levelsCfg()[i] || L.amount; S.endTimer = 0; S.reset = null; $('#saveCard').style.display = 'none';
+    S.total = (levelsCfg()[i] || L.amount) * G.diffMult(); S.endTimer = 0; S.reset = null; $('#saveCard').style.display = 'none';
     S.fx = {}; S.jail = 0; S.blind = 0; S.toolScale = 1; S.roll = 0; S.vel.set(0, 0, 0);
     $('#hTL .lv').textContent = `LEVEL ${i + 1}/${def.levels.length}`;
     def.buildLevel(G, i);
@@ -515,7 +516,7 @@ export function createGame(def) {
     let roll = 0, pitchAdd = 0, eyeDrop = 0;
     if (S.ragdoll) { S.ragdoll.t += dt; const r = S.ragdoll, f = r.t < 0 ? 0 : r.t < 0.4 ? r.t / 0.4 : r.t > r.dur - 0.5 ? Math.max(0, (r.dur - r.t) / 0.5) : 1; roll = f * 1.35 * r.side; eyeDrop = f * (eye - 0.25); pitchAdd = f * 0.25; if (r.t > r.dur) S.ragdoll = null; }
     if (S.slap) { S.slap = Math.max(0, S.slap - dt * 2.5); roll += Math.sin(S.slap * 12) * 0.25 * S.slap; }
-    camera.position.y -= eyeDrop;
+    camera.position.y -= eyeDrop; roll += S.extraRoll || 0;
     if (fxOn('quake') && playing) { const q = (S.quakeI || 0.6) * 0.12; camera.position.x += rand(-q, q); camera.position.y += rand(-q, q) * 0.6; roll += rand(-0.03, 0.03) * (S.quakeI || 0.6); }
     camera.rotation.set(0, 0, 0, 'YXZ'); camera.rotation.order = 'YXZ'; camera.rotation.y = S.yaw; camera.rotation.x = S.pitch + pitchAdd; camera.rotation.z = roll;
     if (S.jail > 0) cage.position.set(S.pos.x, S.groundY || 0, S.pos.z);

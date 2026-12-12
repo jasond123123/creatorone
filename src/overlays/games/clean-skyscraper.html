@@ -1,0 +1,417 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Clean the Skyscraper</title>
+<link rel="stylesheet" href="../overlay.css">
+</head><body>
+<script src="../overlay.js"></script>
+<script src="ps-data.js"></script>
+<script type="module">
+import { createGame, THREE, canvasTex, mat, rand, loadModel, loadMap } from './psgame.js';
+
+const LEVELS = [
+  { name: 'Desert Oasis', F: 18, W: 22, amount: 2e5, glass: 0x86b8d8, sky: ['#5d9be0', '#f4dfb6'], fog: '#efd9b0' },
+  { name: 'Palm Beach Hotel', F: 28, W: 27, amount: 4e5, glass: 0x6fc6d6, sky: ['#3f93e6', '#cdeeff'], fog: '#cfeeff' },
+  { name: 'Downtown Tower', F: 36, W: 32, amount: 6e5, glass: 0x56718c, sky: ['#5b86b8', '#dfe8f2'], fog: '#d7e0ea' },
+  { name: 'Snowy Peaks Resort', F: 50, W: 37, amount: 8e5, glass: 0x9ec7e2, sky: ['#7ea9d6', '#eef4fa'], fog: '#e8eff6' },
+  { name: 'Autumn Lake Tower', F: 70, W: 43, amount: 1e6, glass: 0x8fa9b6, sky: ['#6f9fd6', '#ffe2b8'], fog: '#f5dcb8' },
+];
+const FH = 3.5, WW = 1.5, GY0 = 8, CX = 6, CY = 10;           // floor height, window width, glass starts at, cells per window
+const TOOLS = {
+  sq1: { name: 'Squeegee Scrubber', r: 0.38, rate: 1.7, reach: 3.3, price: 0, tab: 'sq', tier: 1, d: 'Your trusty starter squeegee.' },
+  sq2: { name: 'Spray Scrubber', r: 0.55, rate: 2.3, reach: 3.4, price: 12000, tab: 'sq', tier: 2, d: 'Wider spraying scrubber: more glass per pass.' },
+  sq3: { name: 'Window Vacuum', r: 0.75, rate: 3.1, reach: 3.5, price: 40000, tab: 'sq', tier: 3, d: 'The widest head and the fastest squeegee.' },
+  power: { name: 'Power Scrubber', r: 0.62, rate: 4.6, reach: 3.4, price: 20000, tab: 'tool', tags: ['ROUND BRUSH', 'FAST'], d: 'A motorised spinning brush that flings the dirt off.' },
+  washer: { name: 'Pressure Washer', r: 0.95, rate: 3, reach: 9, price: 30000, tab: 'tool', tags: ['WIDE SPRAY', 'REACH'], spray: 0xbfe9ff, d: 'A wide fan of high-pressure water, aimed where you look.' },
+  foam: { name: 'Foam Cannon', r: 1.6, rate: 1.4, reach: 7, price: 60000, tab: 'tool', tags: ['BIG AREA', 'FOAM'], spray: 0xffffff, d: 'Cleaning foam dissolves the dirt over a big circle.' },
+  mega: { name: 'Mega Cleaner', r: 0, rate: 7, reach: 3.6, price: 100000, tab: 'tool', tags: ['FULL WINDOW', 'ONE SWIPE'], full: true, d: 'As wide as a whole window: one swipe and it is clean.' },
+  blaster: { name: 'Sky Blaster', r: 1.25, rate: 3.6, reach: 60, price: 200000, tab: 'tool', tags: ['HOSE', 'SPRAY ANYWHERE'], spray: 0xd6f3ff, any: true, d: 'A big pressure hose: hold to spray and clean every window it hits.' },
+};
+let L, half = 16, top = 70, faces = [], glassMat, dirtMask, world, cradle, cables = [], toolGroup, toolKey = 'sq1', toolTemp = null, spinner = null;
+let sum0 = 1, sumAll = 0, winTotal = 0, winClean = 0, spray, sprayOn = false;
+const C = { f: 0, s: 0, y: GY0 + 1, vy: 0, sway: 0 };
+const run = { cash: 0, owned: new Set(['sq1']), sq: 'sq1' };
+const fx = { drones: [], sponge: null, rain: 0, chains: null, eggs: [], snap: false };
+const N4 = [[0, 0, 1], [1, 0, 0], [0, 0, -1], [-1, 0, 0]], T4 = [[1, 0, 0], [0, 0, -1], [-1, 0, 0], [0, 0, 1]];
+
+const game = createGame({
+  id: 'clean-skyscraper', name: 'Clean the Skyscraper', counter: 'Dirt', verb: 'CLEAN', nightMode: true, eyeHeight: 1.62,
+  logoHtml: '<span style="color:#fff">CLEAN THE</span><span style="color:#bfe8ff;font-size:96px">SKYSCRAPER</span>',
+  winGhost: 'SPARKLING!', winText: 'Every tower shines. The city has never looked this clean!',
+  css: `:root{--o:#123e66;--accent:#7fd3ff}
+    #info{position:fixed;right:22px;top:20px;z-index:3;min-width:230px;padding:14px 18px;border-radius:16px;background:linear-gradient(180deg,rgba(40,140,230,.92),rgba(20,90,170,.92));border:3px solid #bfe6ff;box-shadow:0 8px 24px rgba(0,0,0,.35);font-family:'Luckiest Guy',Sora;color:#fff}
+    #info .n{font-size:20px;letter-spacing:.5px}#info .ln{display:flex;justify-content:space-between;font-size:16px;margin-top:6px;opacity:.95}#info .ln b{color:#ffe066}
+    #info .h{font:600 11px Sora;opacity:.85;margin-top:8px;max-width:240px}
+    body.inmenu #info{display:none}
+    #shop{position:fixed;inset:0;z-index:12;display:none;place-items:center;background:rgba(0,0,0,.35);backdrop-filter:blur(6px)}
+    #shop .box{width:min(860px,92vw);border-radius:24px;background:linear-gradient(180deg,#2f7fd8,#1b56a3);border:5px solid #bfe6ff;padding:22px 24px;box-shadow:0 20px 50px rgba(0,0,0,.5);font-family:'Luckiest Guy',Sora;color:#fff}
+    #shop .top{display:flex;align-items:center;gap:14px}#shop .top h2{margin:0;font-size:40px;flex:1;font-weight:400}#shop .cash{background:#0d3466;border-radius:12px;padding:6px 14px;font-size:24px;color:#ffe066}
+    #shop .x{border:0;border-radius:12px;padding:8px 16px;font:400 20px 'Luckiest Guy';color:#fff;background:linear-gradient(#ff6a5c,#e0302c);cursor:pointer}
+    #shop .sub{font:600 13px Sora;opacity:.85;margin:4px 0 12px}
+    #shop .tabs{display:flex;gap:8px;margin-bottom:12px}#shop .tabs button{border:0;border-radius:99px;padding:8px 18px;font:400 18px 'Luckiest Guy';background:#0d3466;color:#cfe8ff;cursor:pointer}#shop .tabs button.on{background:#fff;color:#1b56a3}
+    #shop .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;max-height:56vh;overflow:auto}
+    #shop .it{background:rgba(0,30,70,.4);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+    #shop .it .nm{font-size:20px}#shop .it .d{font:600 12px Sora;opacity:.85;min-height:30px}#shop .it .tags{display:flex;gap:6px;flex-wrap:wrap}#shop .it .tags span{font:700 10px Sora;background:#0d3466;border-radius:99px;padding:3px 8px}
+    #shop .it button{margin-top:auto;border:0;border-radius:12px;padding:9px;font:400 18px 'Luckiest Guy';color:#fff;cursor:pointer;background:linear-gradient(#7be04a,#3fae22)}#shop .it button.eq{background:linear-gradient(#45a8ff,#1e6fe0)}#shop .it button.in{background:#5d6b80;cursor:default}#shop .it button:disabled{background:#4a5568;opacity:.7;cursor:default}
+    #shop .foot{font:600 12px Sora;opacity:.8;margin-top:10px;text-align:center}`,
+  levels: LEVELS.map((l) => ({ ...l, title: true })), tornadoName: 'DUST DEVIL!', debrisColor: 0x8a7a66, removeColor: '#7fd3ff',
+  resetBy: 'RESET BY', savedTitle: 'DIVINE RESCUE!', savedLine: 'EVERY WINDOW KEPT',
+  shop: (G) => openShop(G),
+  init(G) {
+    world = new THREE.Group(); G.scene.add(world);
+    dirtMask = new THREE.TextureLoader().load('models/tex/dirtmask.png'); dirtMask.wrapS = dirtMask.wrapT = THREE.RepeatWrapping;
+    glassMat = new THREE.MeshStandardMaterial({ color: 0x86b8d8, metalness: 0.9, roughness: 0.07, envMapIntensity: 1.3 });
+    toolGroup = new THREE.Group(); G.toolHolder.add(toolGroup);
+    // cradle (Blender model) + its two cables
+    cradle = new THREE.Group(); G.scene.add(cradle);
+    loadModel('asset_cradle').then((m) => { if (m) cradle.add(m); });
+    for (let i = 0; i < 2; i++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1, 6), mat(0x2b2e33, { m: 0.8, r: 0.4 })); G.scene.add(c); cables.push(c); }
+    // spray particles
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(240 * 3), 3));
+    spray = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xd6f3ff, size: 0.06, transparent: true, opacity: 0.85, depthWrite: false })); spray.frustumCulled = false; G.scene.add(spray);
+    document.body.insertAdjacentHTML('beforeend', `<div id="info" class="ol"><div class="n"></div><div class="ln"><span>FLOOR</span><b class="fl">1</b></div><div class="ln"><span>WINDOWS</span><b class="wn">0/0</b></div><div class="ln"><span>BUILDING</span><b class="bp">0%</b></div><div class="h">E up · Q down · A/D slide · hold click and move the mouse to wipe · B shop</div></div>
+      <div id="shop"><div class="box"><div class="top"><h2 class="ol">TOOL SHOP</h2><div class="cash ol">$0</div><button class="x">CLOSE</button></div><div class="sub">Better squeegees and power tools, paid with the cash you clean up.</div>
+      <div class="tabs"><button data-t="sq" class="on">SQUEEGEES</button><button data-t="tool">TOOLS</button></div><div class="grid"></div><div class="foot">B, X or Esc: close · The game keeps running while the shop is open</div></div></div>`);
+    document.querySelector('#shop .x').onclick = () => closeShop(G);
+    document.querySelector('#shop .tabs').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) { shopTab = b.dataset.t; drawShop(G); } };
+    document.querySelector('#shop .grid').onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) shopAct(G, b.dataset.k); };
+    G.setExtra('');
+  },
+  onNewRun(G) { run.cash = 0; run.owned = new Set(['sq1']); run.sq = 'sq1'; toolKey = 'sq1'; toolTemp = null; },
+  buildLevel(G, i) {
+    L = LEVELS[i]; half = L.W * WW / 2; top = GY0 + L.F * FH;
+    G.S.total *= 1; buildTower(G, i); fillDirt(i);
+    C.f = 0; C.s = 0; C.y = GY0 + 0.6; C.vy = 0; fx.snap = false; clearFx(G);
+    equip(G, toolTemp || toolKey); drawExtra(G);
+  },
+  spawn(G) { return { pos: cradlePos(new THREE.Vector3()), yaw: 0, pitch: -0.05 }; },
+  menuCam(G) { G.S.pos.set(half * 0.55, 0, half + 45); G.S.yaw = 0.25; G.S.pitch = 0.75; },
+  customMove(G, dt) { moveCradle(G, dt); },
+  lockWork: (G) => G.fxOn('theft'),
+  onKey(G, code) {
+    if (code === 'KeyB' && (G.S.state === 'play')) { if (shopOpen) closeShop(G); else openShop(G); }
+    if ((code === 'KeyX' || code === 'Escape') && shopOpen) closeShop(G);
+  },
+  drawExtra: (G) => drawExtra(G),
+  applyAmount(G, d) {
+    const per = G.S.total / sum0; let need = Math.abs(d) / per, done = 0, guard = 0;
+    while (need - done > 1e-3 && guard++ < 30000) {
+      const f = Math.random() < 0.75 ? C.f : (C.f + (Math.random() < 0.5 ? 1 : 3)) % 4, spread = 4 + guard / 60;
+      const wx = Math.floor(rand(0, L.W)), fl = clampFloor(curFloor() + Math.round(rand(-spread, spread)));
+      done += d < 0 ? wipeWindow(f, wx, fl, need - done) : soilWindow(f, wx, fl, Math.min(need - done, CX * CY * 0.9), 0);
+    }
+    if (d < 0) G.addCleared(done * per);
+    return done * per;
+  },
+  onResetStart(G, kind, user) { fx.snap = true; G.big('THE CABLE SNAPPED!', '#ff4d4d', user, { verb: 'RESET BY', line: 'Hanging by one cable!' }, 4000); },
+  onResetEnd(G, saved) { fx.snap = false; if (saved) goldenChains(G); },
+  onLevelDone(G) { run.cash += 2500; G.msg('Tower clean! +$2,500 bonus', 'y'); drawExtra(G); },
+  onNight(G, on) { G.renderer.toneMappingExposure = on ? 0.6 : 1.05; G.scene.background = on ? new THREE.Color('#0a1428') : skyTex(L || LEVELS[0]); if (G.scene.fog) G.scene.fog.color.set(on ? '#0a1428' : (L || LEVELS[0]).fog); },
+  events: {
+    tiny: (G, n, o) => { G.fxAdd('shrink', (o.duration || 20) * n); G.pop('TOOL SHRINK!', '#ff5a5a'); },
+    theft: (G, n, o, u) => { G.fxAdd('theft', (o.duration || 12) * n); G.pop('TOOL STOLEN!', '#ff5a5a', u && u.name.toUpperCase()); G.msg('A crow snatched your tool! It will be back soon', 'r'); },
+    randomtool: (G, n, o, u) => { const k = ['mega', 'power', 'washer', 'foam', 'blaster'][Math.floor(Math.random() * 5)]; toolTemp = k; G.fxAdd('randtool', (o.duration || 20) * n); equip(G, k); G.pop(TOOLS[k].name.toUpperCase() + '!', '#7dff8f', u && u.name.toUpperCase()); },
+    drone: (G, n, o, u) => { for (let i = 0; i < 2 * n; i++) spawnDrone(G, (o.duration || 20)); G.pop('CLEANING DRONES!', '#7dff8f', u && u.name.toUpperCase()); },
+    sponge: (G, n, o, u) => { megaSponge(G); G.pop('MEGA SPONGE!', '#7dff8f', u && u.name.toUpperCase()); },
+    rain: (G, n, o, u) => { fx.rain = Math.max(fx.rain, 0) + (o.duration || 15) * n; G.pop('SUPER RAIN!', '#7dff8f', u && u.name.toUpperCase()); },
+    floorclean: (G, n, o, u) => { floorClean(G, n); G.pop('FLOOR CLEAN!', '#7dff8f', u && u.name.toUpperCase()); },
+    drop: (G, n, o, u) => { const fl = Math.round((2 + Math.random() * 3) * prank() * n); C.vy = -18; C.dropTo = Math.max(GY0 + 0.6, C.y - fl * FH); G.S.shake = 1; G.pop('PLATFORM DROP!', '#ff5a5a', u && u.name.toUpperCase()); },
+    rope: (G, n, o, u) => { G.fxAdd('rope', (o.duration || 15) * n); G.pop('BROKEN ROPE!', '#ff5a5a', u && u.name.toUpperCase()); },
+    wind: (G, n, o, u) => { G.fxAdd('wind', (o.duration || 12) * n); G.pop('EXTREME WIND!', '#ff5a5a', u && u.name.toUpperCase()); },
+    motor: (G, n, o, u) => { G.fxAdd('motor', (o.duration || 20) * n); G.pop('BROKEN MOTOR!', '#ff5a5a', u && u.name.toUpperCase()); },
+    soap: (G, n, o, u) => { for (let i = 0; i < 5 * n * prank(); i++) splat(G, 1, 1.2 + Math.random()); G.pop('SOAP EXPLOSION!', '#ff5a5a', u && u.name.toUpperCase()); },
+    eggs: (G, n, o, u) => { for (let i = 0; i < 7 * n * prank(); i++) setTimeout(() => throwEgg(G), i * 160); G.pop('EGG ATTACK!', '#ff5a5a', u && u.name.toUpperCase()); },
+    paint: (G, n, o, u) => { for (let i = 0; i < 3 * n * prank(); i++) splat(G, 3, 1.8 + Math.random() * 1.2); G.pop('PAINT BOMB!', '#ff5a5a', u && u.name.toUpperCase()); },
+  },
+  update(G, dt, t) { tick(G, dt, t); },
+});
+const S = game.S; window.__sky = { faces: () => faces, aim: () => aim(game), C, sum: () => [sumAll, sum0], wipe: (...a) => wipe(...a) };
+const prank = () => ({ gentle: 0.5, normal: 1, strong: 1.6, wild: 2.4 }[game.cust('prank')] || 1);
+const helpK = () => ({ less: 0.5, normal: 1, more: 1.8 }[game.cust('help')] || 1);
+const curFloor = () => Math.max(0, Math.min(L.F - 1, Math.floor((C.y + 1.6 - GY0) / FH)));
+const clampFloor = (f) => Math.max(0, Math.min(L.F - 1, f));
+
+/* ---------- tower faces: glass + dirt layer ---------- */
+const DIRT_VS = `varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+const DIRT_FS = `uniform sampler2D uCells; uniform sampler2D uMask; uniform vec2 uWin; uniform float uLight; uniform float uX; varying vec2 vUv;
+  float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+  void main(){
+    vec4 c = texture2D(uCells, vUv);
+    vec2 wuv = vUv * uWin; float m = texture2D(uMask, wuv * vec2(1.0, 0.85)).r; float m2 = texture2D(uMask, wuv * 2.3 + 0.37).r;
+    vec3 col = vec3(0.0); float a = 0.0;
+    // grime: grey-brown film with rain streaks
+    float ad = clamp(c.r * (0.45 + 0.55 * m), 0.0, 1.0) * 0.92; vec3 cd = mix(vec3(0.46,0.42,0.36), vec3(0.27,0.24,0.2), m2);
+    col = cd; a = ad;
+    // soap foam: white and bubbly
+    float af = clamp(c.g * (0.6 + 0.4 * step(0.45, m2)), 0.0, 1.0); col = mix(col, vec3(0.97), af); a = max(a, af);
+    // egg: yolk + white
+    float ae = clamp(c.b, 0.0, 1.0); col = mix(col, mix(vec3(0.98,0.93,0.82), vec3(0.98,0.74,0.15), smoothstep(0.55, 0.9, c.b)), ae); a = max(a, ae * 0.95);
+    // paint: a colour per splash cell
+    float ap = clamp(c.a, 0.0, 1.0); vec2 cell = floor(wuv * 0.5); float hu = h(cell);
+    vec3 pc = 0.5 + 0.5 * cos(6.2831 * (hu + vec3(0.0, 0.33, 0.67))); col = mix(col, pc, ap); a = max(a, ap);
+    // x-ray: the last dirt glows when almost done
+    col = mix(col, vec3(1.0, 0.85, 0.2), uX * step(0.03, a)); a = max(a, uX * step(0.03, a) * 0.9);
+    gl_FragColor = vec4(col * uLight, a);
+    #include <colorspace_fragment>
+  }`;
+function buildTower(G, i) {
+  world.clear(); faces = [];
+  G.scene.background = skyTex(L); G.scene.fog = new THREE.Fog(new THREE.Color(L.fog), 200, 1600);
+  // reflections for the glass come from the level sky
+  const pm = new THREE.PMREMGenerator(G.renderer), es = new THREE.Scene(); es.background = skyTex(L);
+  glassMat.envMap = pm.fromScene(es, 0.02).texture; glassMat.color.setHex(L.glass); pm.dispose();
+  const nx = L.W * CX, ny = L.F * CY;
+  for (let f = 0; f < 4; f++) {
+    const w = L.W * WW, h = L.F * FH, rot = f * Math.PI / 2, n = new THREE.Vector3(...N4[f]);
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glassMat); glass.rotation.y = rot; glass.position.copy(n).multiplyScalar(half).setY(GY0 + h / 2); world.add(glass);
+    const data = new Uint8Array(nx * ny * 4), tex = new THREE.DataTexture(data, nx, ny, THREE.RGBAFormat); tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
+    const dm = new THREE.ShaderMaterial({ vertexShader: DIRT_VS, fragmentShader: DIRT_FS, transparent: true, depthWrite: false, uniforms: { uCells: { value: tex }, uMask: { value: dirtMask }, uWin: { value: new THREE.Vector2(L.W, L.F) }, uLight: { value: 1 }, uX: { value: 0 } } });
+    const dirt = new THREE.Mesh(new THREE.PlaneGeometry(w, h), dm); dirt.rotation.y = rot; dirt.position.copy(n).multiplyScalar(half + 0.015).setY(GY0 + h / 2); dirt.renderOrder = 2; world.add(dirt);
+    faces.push({ cells: new Float32Array(nx * ny * 4), data, tex, nx, ny, dirty: true, mat: dm });
+  }
+  // the rest of the tower and the whole area around it are a Blender map
+  loadMap('map_sky_' + (i + 1)).then((m) => { if (m && game.S.level === i) world.add(m); });
+}
+function skyTex(l) { return canvasTex(16, 256, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, l.sky[0]); g.addColorStop(0.65, l.sky[1]); g.addColorStop(1, l.sky[1]); x.fillStyle = g; x.fillRect(0, 0, w, h); }); }
+function fillDirt(lv) {
+  sumAll = 0; winClean = 0; winTotal = L.W * L.F * 4;
+  for (const F of faces) {
+    const { cells, nx, ny } = F;
+    for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+      const wx = Math.floor(x / CX), wy = Math.floor(y / CY), wseed = Math.sin(wx * 12.9 + wy * 78.2 + lv) * 43758.5; const wr = wseed - Math.floor(wseed);
+      const v = Math.min(1, 0.55 + 0.35 * wr + 0.1 * Math.random());
+      const i = (y * nx + x) * 4; cells[i] = v; cells[i + 1] = 0; cells[i + 2] = 0; cells[i + 3] = 0; sumAll += v;
+    }
+    F.clean = new Uint8Array(L.W * L.F); F.dirty = true;
+  }
+  sum0 = sumAll; S.left = S.total;
+}
+function upload(F) { const c = F.cells, d = F.data; for (let i = 0; i < c.length; i++) d[i] = Math.min(255, c[i] * 255) | 0; F.tex.needsUpdate = true; F.dirty = false; }
+// apply fn to cells inside a circle (metres on the face); returns amount removed (>0) or added (<0)
+const touched = new Set();
+function brush(f, s, y, r, fn) {
+  const F = faces[f]; if (!F) return 0;
+  const cw = WW / CX, ch = FH / CY, x0 = Math.floor((s + half - r) / cw), x1 = Math.ceil((s + half + r) / cw), y0 = Math.floor((y - GY0 - r) / ch), y1 = Math.ceil((y - GY0 + r) / ch);
+  let tot = 0;
+  for (let cy = Math.max(0, y0); cy <= Math.min(F.ny - 1, y1); cy++) for (let cx = Math.max(0, x0); cx <= Math.min(F.nx - 1, x1); cx++) {
+    const px = (cx + 0.5) * cw - half, py = GY0 + (cy + 0.5) * ch, d = Math.hypot(px - s, py - y); if (d > r) continue;
+    const k = 1 - d / r, i = (cy * F.nx + cx) * 4; const before = F.cells[i] + F.cells[i + 1] + F.cells[i + 2] + F.cells[i + 3];
+    fn(F.cells, i, k);
+    const after = F.cells[i] + F.cells[i + 1] + F.cells[i + 2] + F.cells[i + 3]; tot += before - after;
+    touched.add(f * 1e6 + Math.floor(cy / CY) * L.W + Math.floor(cx / CX));
+  }
+  F.dirty = true; sumAll -= tot; return tot;
+}
+function wipe(f, s, y, r, amt) { return brush(f, s, y, r, (c, i, k) => { const a = amt * (0.35 + 0.65 * k); for (let j = 0; j < 4; j++) c[i + j] = Math.max(0, c[i + j] - a); }); }
+function wipeWindow(f, wx, fl, maxAmt) {
+  const F = faces[f]; let tot = 0;
+  for (let cy = fl * CY; cy < (fl + 1) * CY; cy++) for (let cx = wx * CX; cx < (wx + 1) * CX; cx++) { const i = (cy * F.nx + cx) * 4; for (let j = 0; j < 4; j++) { const t = Math.min(F.cells[i + j], maxAmt - tot); F.cells[i + j] -= t; tot += t; } }
+  touched.add(f * 1e6 + fl * L.W + wx); F.dirty = true; sumAll -= tot; return tot;
+}
+function soilWindow(f, wx, fl, amt, ch) {
+  const F = faces[f], per = amt / (CX * CY); let tot = 0;
+  for (let cy = fl * CY; cy < (fl + 1) * CY; cy++) for (let cx = wx * CX; cx < (wx + 1) * CX; cx++) { const i = (cy * F.nx + cx) * 4 + ch; const a = Math.min(1 - F.cells[i], per * rand(0.6, 1.4)); F.cells[i] += a; tot += a; }
+  if (F.clean[fl * L.W + wx]) { F.clean[fl * L.W + wx] = 0; winClean--; }
+  F.dirty = true; sumAll += tot; return tot;
+}
+function checkWindows(G) {
+  for (const key of touched) {
+    const f = Math.floor(key / 1e6), w = key % 1e6, fl = Math.floor(w / L.W), wx = w % L.W, F = faces[f]; if (!F || fl < 0 || fl >= L.F) continue;
+    let s = 0; for (let cy = fl * CY; cy < (fl + 1) * CY; cy++) for (let cx = wx * CX; cx < (wx + 1) * CX; cx++) { const i = (cy * F.nx + cx) * 4; s += F.cells[i] + F.cells[i + 1] + F.cells[i + 2] + F.cells[i + 3]; }
+    const clean = s < CX * CY * 0.04;
+    if (clean && !F.clean[w]) { F.clean[w] = 1; winClean++; const cash = +game.cust('cashPerWindow') || 500; run.cash += cash; G.pop(`+$${cash.toLocaleString('en-US')}`, '#ffe066'); drawExtra(G); }
+    else if (!clean && F.clean[w] && s > CX * CY * 0.12) { F.clean[w] = 0; winClean--; }
+  }
+  touched.clear();
+}
+
+/* ---------- cradle ---------- */
+function cradlePos(v) { const n = N4[C.f], t = T4[C.f]; return v.set(n[0] * (half + 1.6) + t[0] * C.s, C.y, n[2] * (half + 1.6) + t[2] * C.s); }
+const keys = {}; addEventListener('keydown', (e) => (keys[e.code] = true)); addEventListener('keyup', (e) => (keys[e.code] = false));
+function moveCradle(G, dt) {
+  const fast = keys.ShiftLeft || keys.ShiftRight ? 2 : 1, locked = S.jail > 0 || S.ragdoll;
+  if (!locked) {
+    const rev = G.fxOn('reverse') ? -1 : 1, slow = G.fxOn('slow') ? 0.35 : G.fxOn('speed') ? 1.9 : 1;
+    C.s += ((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0)) * rev * 3 * fast * slow * dt;
+    if (!G.fxOn('motor') && C.dropTo == null) C.y += ((keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0)) * rev * 3.2 * fast * slow * dt;
+    else if (G.fxOn('motor') && (keys.KeyE || keys.KeyQ) && !C.motorMsg) { C.motorMsg = 1; G.msg('The hoist motor is broken!', 'r'); setTimeout(() => (C.motorMsg = 0), 3000); }
+  }
+  if (C.dropTo != null) { C.y += C.vy * dt; if (C.y <= C.dropTo) { C.y = C.dropTo; C.dropTo = null; C.vy = 0; S.shake = 0.6; G.msg('The emergency brake caught you!', 'r'); } }
+  C.y = Math.max(GY0 + 0.6, Math.min(top - 2.4, C.y));
+  // wrap round the corners
+  if (C.s > half + 0.6) { C.f = (C.f + 1) % 4; C.s = -half - 0.6; S.yaw += Math.PI / 2; }
+  if (C.s < -half - 0.6) { C.f = (C.f + 3) % 4; C.s = half + 0.6; S.yaw -= Math.PI / 2; }
+  cradlePos(S.pos); S.groundY = C.y; S.onGround = true; S.vel.set(0, 0, 0);
+}
+
+/* ---------- tools ---------- */
+function equip(G, k) {
+  const T = TOOLS[k]; G.setTool(T.name); toolGroup.clear(); spinner = null;
+  loadModel('tool_' + k).then((m) => { if (!m || (toolTemp || toolKey) !== k) return; toolGroup.clear(); m.traverse((o) => { if (o.isMesh) o.castShadow = false; }); toolGroup.add(m); spinner = m.getObjectByName('spinner'); });
+}
+function curTool() { return TOOLS[toolTemp || toolKey]; }
+const ray = new THREE.Raycaster(), V = new THREE.Vector3(), D = new THREE.Vector3();
+function aim(G) { // where the crosshair hits the tower: {f, s, y, dist}
+  G.camera.getWorldPosition(V); G.camera.getWorldDirection(D); const T = curTool(); let best = null;
+  const list = T.any ? [0, 1, 2, 3] : [C.f, (C.f + 1) % 4, (C.f + 3) % 4];
+  for (const f of list) {
+    const n = N4[f], dn = D.x * n[0] + D.z * n[2]; if (dn >= -1e-4) continue;
+    const t = (half - (V.x * n[0] + V.z * n[2])) / dn; if (t < 0) continue;
+    const hx = V.x + D.x * t, hy = V.y + D.y * t, hz = V.z + D.z * t, tt = T4[f], s = hx * tt[0] + hz * tt[2];
+    if (Math.abs(s) > half || hy < GY0 || hy > top) continue;
+    if (!best || t < best.dist) best = { f, s, y: hy, dist: t, p: new THREE.Vector3(hx, hy, hz) };
+  }
+  return best && best.dist <= T.reach * (S.toolScale || 1) ? best : null;
+}
+function work(G, dt, t) {
+  const T = curTool(), shrink = G.fxOn('shrink') ? 0.5 : 1, hit = aim(G);
+  sprayOn = !!T.spray;
+  if (!hit) return null;
+  let got = 0;
+  if (T.full) { const wx = Math.floor((hit.s + half) / WW), fl = Math.floor((hit.y - GY0) / FH); got = wipeWindow(hit.f, Math.max(0, Math.min(L.W - 1, wx)), clampFloor(fl), T.rate * dt * CX * CY * shrink); }
+  else { const r = T.r * shrink * (S.toolScale || 1); got = wipe(hit.f, hit.s, hit.y, r, T.rate * dt * shrink); if (T === TOOLS.washer) { got += wipe(hit.f, hit.s - r * 0.9, hit.y, r * 0.7, T.rate * dt * shrink); got += wipe(hit.f, hit.s + r * 0.9, hit.y, r * 0.7, T.rate * dt * shrink); } }
+  if (got > 0) G.addCleared(got * S.total / sum0);
+  return hit;
+}
+
+/* ---------- helpers & pranks ---------- */
+function spawnDrone(G, dur) {
+  const g = new THREE.Group(); G.scene.add(g); loadModel('asset_drone').then((m) => m && g.add(m));
+  fx.drones.push({ g, t: 0, dur, ph: rand(0, 6.28), f: C.f, s: C.s + rand(-4, 4), y: C.y + rand(-3, 5) });
+}
+function megaSponge(G) {
+  const g = new THREE.Group(); G.scene.add(g); loadModel('asset_sponge').then((m) => { if (m) { m.scale.setScalar(1.6); g.add(m); } });
+  fx.sponge = { g, f: C.f, y: Math.min(top - 3, C.y + 7 * FH), end: Math.max(GY0 + 1, C.y - 6 * FH), s: -half };
+}
+function floorClean(G, n) {
+  const floors = Math.round(3 * helpK()) * n, c = curFloor();
+  for (let f = 0; f < 4; f++) for (let fl = c - Math.floor(floors / 2); fl <= c + Math.ceil(floors / 2) - 1; fl++) { if (fl < 0 || fl >= L.F) continue; for (let wx = 0; wx < L.W; wx++) { const got = wipeWindow(f, wx, fl, 1e9); G.addCleared(got * S.total / sum0); } }
+  G.confetti && G.confetti();
+}
+function splat(G, ch, r) {
+  const f = C.f, s = C.s + rand(-5, 5), y = C.y + 1.5 + rand(-4, 5);
+  const add = brush(f, Math.max(-half, Math.min(half, s)), y, r, (c, i, k) => { c[i + ch] = Math.min(1, c[i + ch] + 0.95 * Math.min(1, k * 1.8)); });
+  for (const key of touched) { const ff = Math.floor(key / 1e6), w = key % 1e6, F = faces[ff]; if (F && F.clean[w]) { F.clean[w] = 0; winClean--; } }
+  touched.clear(); return add;
+}
+function throwEgg(G) {
+  const g = new THREE.Group(); G.scene.add(g); loadModel('asset_egg').then((m) => m && g.add(m));
+  const n = N4[C.f], t = T4[C.f], s = C.s + rand(-4, 4), y = C.y + 1.5 + rand(-3, 4);
+  const to = new THREE.Vector3(n[0] * half + t[0] * s, y, n[2] * half + t[2] * s), from = to.clone().add(new THREE.Vector3(n[0] * 30 + rand(-10, 10), rand(-15, 5), n[2] * 30 + rand(-10, 10)));
+  fx.eggs.push({ g, from, to, t: 0, f: C.f, s, y });
+}
+function goldenChains(G) {
+  const g = new THREE.Group(); G.scene.add(g);
+  const rays = new THREE.Mesh(new THREE.ConeGeometry(6, 80, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff2b0, transparent: true, opacity: 0.25, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+  rays.position.y = 40; g.add(rays);
+  loadModel('asset_chain_link').then((m) => { if (!m) return; for (const sx of [-1.7, 1.7]) for (let i = 0; i < 70; i++) { const l = m.clone(); l.position.set(sx, 2.2 + i * 0.85, 0); l.rotation.y = i % 2 ? Math.PI / 2 : 0; l.scale.setScalar(1.3); g.add(l); } });
+  fx.chains = { g, t: 0 };
+}
+function clearFx(G) {
+  for (const d of fx.drones) G.scene.remove(d.g); fx.drones = [];
+  if (fx.sponge) G.scene.remove(fx.sponge.g); fx.sponge = null; fx.rain = 0;
+  for (const e of fx.eggs) G.scene.remove(e.g); fx.eggs = [];
+  if (fx.chains) G.scene.remove(fx.chains.g); fx.chains = null;
+}
+
+/* ---------- per-frame ---------- */
+const rainPts = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(1500 * 3), 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xbfe6ff, size: 0.08, transparent: true, opacity: 0.8 })); p.frustumCulled = false; p.visible = false; game.scene.add(p); return p; })();
+function tick(G, dt, t) {
+  if (!L || !faces.length) return;
+  // cradle pose: sway from wind, tilt from a broken rope or a snapped cable
+  const wind = G.fxOn('wind') ? prank() : 0, rope = G.fxOn('rope') ? 1 : 0;
+  const tilt = (fx.snap ? 0.32 : 0) + rope * 0.18 * prank() + Math.sin(t * 1.3) * (wind * 0.06 + rope * 0.05 + (fx.snap ? 0.06 : 0));
+  const sway = Math.sin(t * 1.1) * wind * 0.8 + Math.sin(t * 2.3) * wind * 0.3;
+  const n = N4[C.f], tt = T4[C.f];
+  cradlePos(cradle.position); cradle.position.x += n[0] * Math.max(0, sway) + tt[0] * sway * 0.6; cradle.position.z += n[2] * Math.max(0, sway) + tt[2] * sway * 0.6;
+  cradle.rotation.set(0, C.f * Math.PI / 2, 0); cradle.rotateZ(tilt);
+  S.extraRoll = tilt * 0.9; if (S.state === 'play') { S.pos.x += n[0] * Math.max(0, sway) + tt[0] * sway * 0.6; S.pos.z += n[2] * Math.max(0, sway) + tt[2] * sway * 0.6; S.pos.y = C.y + 0.05 + Math.sin(tilt) * 0.4; }
+  // cables up to the roof (one hangs loose when the cable snapped)
+  cables.forEach((c, i) => {
+    const sx = (i ? 1.7 : -1.7), a = new THREE.Vector3(sx, 2.2, 0).applyMatrix4(cradle.matrixWorld.compose(cradle.position, cradle.quaternion, cradle.scale));
+    const b = new THREE.Vector3(n[0] * (half + 1.6) + tt[0] * (C.s + sx), top + 4, n[2] * (half + 1.6) + tt[2] * (C.s + sx));
+    if (fx.snap && i === 0) b.set(a.x + n[0] * 0.5, a.y - 6, a.z + n[2] * 0.5);
+    c.position.copy(a).add(b).multiplyScalar(0.5); c.scale.set(1, a.distanceTo(b), 1); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+  });
+  // tool animation + work
+  const T = curTool(), working = S.working && S.state === 'play';
+  toolGroup.visible = !G.fxOn('theft'); toolGroup.scale.setScalar((G.fxOn('shrink') ? 0.55 : 1) * (S.toolScale || 1));
+  toolGroup.position.set(working ? Math.sin(t * 7) * 0.05 : 0, working ? Math.cos(t * 7) * 0.03 : 0, 0);
+  if (spinner) spinner.rotateZ(dt * (working ? 30 : 3));
+  if (toolTemp && !G.fxOn('randtool')) { toolTemp = null; equip(G, toolKey); G.msg('The random tool ran out', 'w'); }
+  const hit = working ? work(G, dt, t) : null;
+  // spray stream from the nozzle to where you aim
+  const sp = spray.geometry.attributes.position, sa = sp.array;
+  spray.visible = !!(working && T.spray);
+  if (spray.visible) {
+    spray.material.color.setHex(T.spray); spray.material.size = T === TOOLS.foam ? 0.16 : 0.06;
+    G.camera.getWorldPosition(V); G.camera.getWorldDirection(D);
+    const from = V.clone().addScaledVector(D, 1.3).add(new THREE.Vector3(0, -0.25, 0)), to = hit ? hit.p : V.clone().addScaledVector(D, T.reach);
+    for (let i = 0; i < 240; i++) { const k = ((t * 2.2 + i / 240) % 1), j = (T === TOOLS.washer ? 0.9 : 0.25) * k; sa[i * 3] = from.x + (to.x - from.x) * k + rand(-j, j); sa[i * 3 + 1] = from.y + (to.y - from.y) * k + rand(-j, j) * 0.4 - k * k * 0.3; sa[i * 3 + 2] = from.z + (to.z - from.z) * k + rand(-j, j); }
+    sp.needsUpdate = true;
+  }
+  // drones
+  for (let i = fx.drones.length - 1; i >= 0; i--) {
+    const d = fx.drones[i]; d.t += dt; const dn = N4[d.f], dtg = T4[d.f];
+    d.s = Math.max(-half + 1, Math.min(half - 1, C.s + Math.sin(d.t * 0.7 + d.ph) * 5)); d.y = Math.max(GY0 + 1, Math.min(top - 1, C.y + 1.5 + Math.sin(d.t * 0.9 + d.ph * 2) * 4));
+    d.g.position.set(dn[0] * (half + 1.6) + dtg[0] * d.s, d.y, dn[2] * (half + 1.6) + dtg[2] * d.s); d.g.rotation.y = d.f * Math.PI / 2 + Math.PI; d.g.position.y += Math.sin(d.t * 6) * 0.05;
+    if (S.state === 'play') { const got = wipe(d.f, d.s, d.y, 0.9, 2.2 * helpK() * dt); G.addCleared(got * S.total / sum0); }
+    if (d.t > d.dur) { G.scene.remove(d.g); fx.drones.splice(i, 1); }
+  }
+  // mega sponge sweeps down the face
+  if (fx.sponge) {
+    const sg = fx.sponge, sn = N4[sg.f], stg = T4[sg.f];
+    sg.s += dt * half * 1.6; if (sg.s > half) { sg.s = -half; sg.y -= 2.6; }
+    sg.g.position.set(sn[0] * (half + 0.9) + stg[0] * sg.s, sg.y, sn[2] * (half + 0.9) + stg[2] * sg.s); sg.g.rotation.y = sg.f * Math.PI / 2;
+    if (S.state === 'play') { const got = wipe(sg.f, sg.s, sg.y, 2.4, 3.5 * helpK() * dt * 4); G.addCleared(got * S.total / sum0); }
+    if (sg.y < sg.end) { G.scene.remove(sg.g); fx.sponge = null; }
+  }
+  // super rain
+  rainPts.visible = fx.rain > 0;
+  if (fx.rain > 0) {
+    fx.rain -= dt; const ra = rainPts.geometry.attributes.position.array;
+    for (let i = 0; i < 1500; i++) { let y = ra[i * 3 + 1] - dt * 22; if (y < S.pos.y - 12 || Math.abs(ra[i * 3] - S.pos.x) > 14) { ra[i * 3] = S.pos.x + rand(-14, 14); ra[i * 3 + 2] = S.pos.z + rand(-14, 14); y = S.pos.y + rand(2, 18); } ra[i * 3 + 1] = y; }
+    rainPts.geometry.attributes.position.needsUpdate = true;
+    if (S.state === 'play') for (let k = 0; k < 3; k++) { const got = wipe(C.f, C.s + rand(-8, 8), C.y + rand(-12, 14), 1.6, 0.9 * helpK() * dt * 3); G.addCleared(got * S.total / sum0); }
+  }
+  // eggs in flight
+  for (let i = fx.eggs.length - 1; i >= 0; i--) {
+    const e = fx.eggs[i]; e.t += dt * 1.4; e.g.position.lerpVectors(e.from, e.to, Math.min(1, e.t)); e.g.position.y += Math.sin(Math.min(1, e.t) * Math.PI) * 4; e.g.rotation.x += dt * 9;
+    if (e.t >= 1) { G.scene.remove(e.g); fx.eggs.splice(i, 1); brush(e.f, e.s, e.y, 0.8 + Math.random() * 0.5 * prank(), (c, j, k) => { c[j + 2] = Math.min(1, c[j + 2] + Math.min(1, k * 2)); }); }
+  }
+  // golden chains rescue
+  if (fx.chains) { const c = fx.chains; c.t += dt; cradlePos(c.g.position); c.g.rotation.y = C.f * Math.PI / 2; c.g.position.y += Math.max(0, 30 - c.t * 40); c.g.children[0].material.opacity = 0.25 * Math.max(0, 1 - Math.max(0, c.t - 3) / 1.5); if (c.t > 4.5) { G.scene.remove(c.g); fx.chains = null; } }
+  // dirt textures, totals, windows, HUD
+  checkWindows(G);
+  const xr = S.left > 0 && S.left < S.total * 0.03 ? 1 : 0;
+  for (const F of faces) { if (F.dirty) upload(F); F.mat.uniforms.uX.value = xr; F.mat.uniforms.uLight.value = G.prefs.night ? 0.45 : 1; }
+  if (xr && !tick.xr) G.msg('Almost done! The last dirt is glowing', 'w'); tick.xr = xr;
+  S.left = Math.max(0, S.total * sumAll / sum0); if (S.left < S.total * 0.0004) S.left = 0;
+  if (!tick.n || t - tick.n > 0.2) {
+    tick.n = t; const el = document.getElementById('info');
+    el.querySelector('.n').textContent = L.name.toUpperCase(); el.querySelector('.fl').textContent = curFloor() + 1;
+    el.querySelector('.wn').textContent = `${winClean.toLocaleString('en-US')}/${winTotal.toLocaleString('en-US')}`; el.querySelector('.bp').textContent = `${Math.floor(Math.max(0, 1 - S.left / S.total) * 100)}%`;
+  }
+}
+
+/* ---------- HUD extra + shop ---------- */
+function drawExtra(G) { G.setExtra(`<span style="color:#ffe066">$${run.cash.toLocaleString('en-US')}</span>${S.shields ? ` <span style="color:#5fd0ff">SAVES: ${S.shields}</span>` : ''}`); }
+let shopOpen = false, shopTab = 'sq';
+function openShop(G) { shopOpen = true; drawShop(G); document.getElementById('shop').style.display = 'grid'; S.noPauseOnUnlock = true; if (document.pointerLockElement) document.exitPointerLock(); if (S.state === 'paused') { S.state = 'play'; G.show(''); } }
+function closeShop(G) { shopOpen = false; document.getElementById('shop').style.display = 'none'; G.resume(); }
+function drawShop(G) {
+  document.querySelector('#shop .cash').textContent = `$${run.cash.toLocaleString('en-US')}`;
+  document.querySelectorAll('#shop .tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === shopTab));
+  document.querySelector('#shop .grid').innerHTML = Object.entries(TOOLS).filter(([, t]) => t.tab === shopTab).map(([k, t]) => {
+    const owned = run.owned.has(k) || (t.tab === 'sq' && TOOLS[run.sq].tier >= t.tier), inHand = toolKey === k;
+    const btn = inHand ? '<button class="in">IN HAND</button>' : owned ? `<button class="eq" data-k="${k}">${t.tab === 'sq' && TOOLS[run.sq].tier > t.tier ? 'UPGRADED' : 'EQUIP'}</button>` : `<button data-k="${k}" ${run.cash < t.price ? 'disabled' : ''}>BUY $${t.price.toLocaleString('en-US')}</button>`;
+    return `<div class="it"><div class="nm">${t.tab === 'sq' ? `TIER ${t.tier} · ` : ''}${t.name.toUpperCase()}</div><div class="d">${t.d}</div><div class="tags">${(t.tags || []).map((x) => `<span>${x}</span>`).join('')}</div>${btn}</div>`;
+  }).join('');
+}
+function shopAct(G, k) {
+  const t = TOOLS[k];
+  if (t.tab === 'sq' && TOOLS[run.sq].tier > t.tier) return;
+  if (!run.owned.has(k)) { if (run.cash < t.price) return; run.cash -= t.price; run.owned.add(k); if (t.tab === 'sq') run.sq = k; G.msg(`Bought the ${t.name}!`, 'y'); }
+  toolKey = k; if (!toolTemp) equip(G, k); drawExtra(G); drawShop(G);
+}
+game.start();
+</script>
+</body></html>
