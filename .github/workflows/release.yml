@@ -47,3 +47,27 @@ jobs:
           V="v$(node -p "require('./package.json').version")"
           gh release view "$V" --json assets -q '.assets[].name'
           gh release edit "$V" --draft=false --latest
+      - name: Announce the update on Discord
+        shell: bash
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK" ]; then echo "No DISCORD_WEBHOOK secret, skipping"; exit 0; fi
+          node -e '
+            const v = require("./package.json").version;
+            // the update description: first line of the commit, without the "v1.2.3:" at the start
+            let notes = (process.env.COMMIT_MSG || "").split("\n")[0].replace(/^v?\d+\.\d+\.\d+\s*[:\-–]?\s*/, "").trim();
+            if (notes) notes = notes.charAt(0).toUpperCase() + notes.slice(1);
+            const body = {
+              embeds: [{
+                title: `CreatorOne ${v} is out! 🎉`,
+                description: (notes ? notes + "\n\n" : "") + "Restart CreatorOne to get the update.",
+                color: 0x7c5cff,
+                url: `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/tag/v${v}`,
+                timestamp: new Date().toISOString(),
+              }],
+            };
+            require("fs").writeFileSync("discord.json", JSON.stringify(body));
+          '
+          curl -sS -f -H "Content-Type: application/json" -d @discord.json "$DISCORD_WEBHOOK" || echo "Discord message failed (the release itself is fine)"
