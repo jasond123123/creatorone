@@ -123,7 +123,7 @@ const game = createGame({
   },
   update(G, dt, t) { tick(G, dt, t); },
 });
-const S = game.S; window.__sky = { faces: () => faces, aim: () => aim(game), C, sum: () => [sumAll, sum0], wipe: (...a) => wipe(...a) };
+const S = game.S; window.__sky = { faces: () => faces, aim: () => aim(game), C, sum: () => [sumAll, sum0], wipe: (...a) => wipe(...a), stroke: (f, a, b, n = 12) => { let got = 0; for (let k = 0; k <= n; k++) { const h = { f, s: a[0] + (b[0] - a[0]) * k / n, y: a[1] + (b[1] - a[1]) * k / n }; got += sqWipe(game, h, curTool(), 1); } RG.last = null; return got; } };
 const prank = () => ({ gentle: 0.5, normal: 1, strong: 1.6, wild: 2.4 }[game.cust('prank')] || 1);
 const helpK = () => ({ less: 0.5, normal: 1, more: 1.8 }[game.cust('help')] || 1);
 const curFloor = () => Math.max(0, Math.min(L.F - 1, Math.floor((C.y + 1.6 - GY0) / FH)));
@@ -132,6 +132,7 @@ const clampFloor = (f) => Math.max(0, Math.min(L.F - 1, f));
 /* ---------- tower faces: glass + dirt layer ---------- */
 const DIRT_VS = `varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const DIRT_FS = `uniform sampler2D uCells; uniform sampler2D uMask; uniform vec2 uWin; uniform float uLight; uniform float uX; varying vec2 vUv;
+  uniform sampler2D uWipe; uniform sampler2D uWet; uniform vec4 uReg; uniform float uOn; uniform vec4 uDim;
   float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
   void main(){
     vec4 c = texture2D(uCells, vUv);
@@ -140,8 +141,21 @@ const DIRT_FS = `uniform sampler2D uCells; uniform sampler2D uMask; uniform vec2
     // grime: grey-brown film with rain streaks
     // grime like the recordings: a light dusty film with darker brown blotches
     float blot = smoothstep(0.56, 0.74, m), rim = smoothstep(0.5, 0.58, m) - smoothstep(0.62, 0.74, m);
-    float ad = clamp(c.r * (0.32 + 0.45 * blot + 0.12 * rim), 0.0, 1.0); vec3 cd = mix(vec3(0.74,0.71,0.64), mix(vec3(0.55,0.45,0.32), vec3(0.42,0.33,0.22), m2), blot);
+    float streak = texture2D(uMask, vec2(wuv.x * 1.7 + 0.13, wuv.y * 0.045)).r;          // rain streaks running down each pane
+    float wy = fract(wuv.y), band = 1.0 - smoothstep(0.02, 0.11, wy);                     // grime collected on the bottom of each pane
+    float look = (0.55 + 0.33 * blot + 0.1 * rim) * (0.82 + 0.32 * streak);
+    float ad = clamp(c.r * look * 1.55, 0.0, 0.93); ad = max(ad, c.r * band * 0.95);
+    vec3 cd = mix(vec3(0.68,0.65,0.58), mix(vec3(0.55,0.45,0.32), vec3(0.42,0.33,0.22), m2), blot);
+    cd = mix(cd, vec3(0.5,0.56,0.64), smoothstep(0.62, 0.82, streak) * 0.45); cd = mix(cd, vec3(0.7,0.6,0.45), band);
+    // fine, sharp squeegee strokes near the player (a high-res mask on top of the coarse dirt grid)
+    float sx = vUv.x * uDim.z - uDim.x, sy = uDim.y + vUv.y * uDim.w; vec2 ruv = vec2((sx - uReg.x) / uReg.z, (sy - uReg.y) / uReg.w);
+    float inR = uOn * step(0.0, ruv.x) * step(ruv.x, 1.0) * step(0.0, ruv.y) * step(ruv.y, 1.0);
+    float R = texture2D(uWipe, ruv).r * inR; vec4 wet = texture2D(uWet, ruv) * inR;
+    float base = min(0.93, max(look * 1.45, band * 0.95));
+    ad = mix(ad, min(ad, base * (1.0 - R)), inR);
     col = cd; a = ad;
+    // wet glass right behind the squeegee, and dirty drips running down
+    col = mix(col, wet.rgb, wet.a); a = max(a, wet.a * 0.45);
     // soap foam: white and bubbly
     float af = clamp(c.g * (0.6 + 0.4 * step(0.45, m2)), 0.0, 1.0); col = mix(col, vec3(0.97), af); a = max(a, af);
     // egg: yolk + white
@@ -155,7 +169,7 @@ const DIRT_FS = `uniform sampler2D uCells; uniform sampler2D uMask; uniform vec2
     #include <colorspace_fragment>
   }`;
 function buildTower(G, i) {
-  world.clear(); faces = [];
+  world.clear(); faces = []; regionClear();
   G.scene.background = skyTex(L); G.scene.fog = new THREE.Fog(new THREE.Color(L.fog), 200, 1600);
   // reflections for the glass come from the level sky
   const pm = new THREE.PMREMGenerator(G.renderer), es = new THREE.Scene(); es.background = skyTex(L);
@@ -165,7 +179,7 @@ function buildTower(G, i) {
     const w = L.W * WW, h = L.F * FH, rot = f * Math.PI / 2, n = new THREE.Vector3(...N4[f]);
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glassMat); glass.rotation.y = rot; glass.position.copy(n).multiplyScalar(half).setY(GY0 + h / 2); world.add(glass);
     const data = new Uint8Array(nx * ny * 4), tex = new THREE.DataTexture(data, nx, ny, THREE.RGBAFormat); tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
-    const dm = new THREE.ShaderMaterial({ vertexShader: DIRT_VS, fragmentShader: DIRT_FS, transparent: true, depthWrite: false, uniforms: { uCells: { value: tex }, uMask: { value: dirtMask }, uWin: { value: new THREE.Vector2(L.W, L.F) }, uLight: { value: 1 }, uX: { value: 0 } } });
+    const dm = new THREE.ShaderMaterial({ vertexShader: DIRT_VS, fragmentShader: DIRT_FS, transparent: true, depthWrite: false, uniforms: { uCells: { value: tex }, uMask: { value: dirtMask }, uWin: { value: new THREE.Vector2(L.W, L.F) }, uLight: { value: 1 }, uX: { value: 0 }, uWipe: { value: RG.tex }, uWet: { value: RG.wtex }, uReg: { value: new THREE.Vector4(0, 0, RG.RW, RG.RH) }, uOn: { value: 0 }, uDim: { value: new THREE.Vector4(half, GY0, w, h) } } });
     const dirt = new THREE.Mesh(new THREE.PlaneGeometry(w, h), dm); dirt.rotation.y = rot; dirt.position.copy(n).multiplyScalar(half + 0.015).setY(GY0 + h / 2); dirt.renderOrder = 2; world.add(dirt);
     faces.push({ cells: new Float32Array(nx * ny * 4), data, tex, nx, ny, dirty: true, mat: dm });
   }
@@ -184,7 +198,7 @@ function fillDirt(lv) {
     }
     F.clean = new Uint8Array(L.W * L.F); F.dirty = true;
   }
-  sum0 = sumAll; S.left = S.total;
+  sum0 = sumAll; S.left = S.total; regionClear();
 }
 function upload(F) { const c = F.cells, d = F.data; for (let i = 0; i < c.length; i++) d[i] = Math.min(255, c[i] * 255) | 0; F.tex.needsUpdate = true; F.dirty = false; }
 // apply fn to cells inside a circle (metres on the face); returns amount removed (>0) or added (<0)
@@ -212,6 +226,7 @@ function soilWindow(f, wx, fl, amt, ch) {
   const F = faces[f], per = amt / (CX * CY); let tot = 0;
   for (let cy = fl * CY; cy < (fl + 1) * CY; cy++) for (let cx = wx * CX; cx < (wx + 1) * CX; cx++) { const i = (cy * F.nx + cx) * 4 + ch; const a = Math.min(1 - F.cells[i], per * rand(0.6, 1.4)); F.cells[i] += a; tot += a; }
   if (F.clean[fl * L.W + wx]) { F.clean[fl * L.W + wx] = 0; winClean--; }
+  if (ch === 0) regionErase(f, wx * WW - half, GY0 + fl * FH, WW, FH);
   F.dirty = true; sumAll += tot; return tot;
 }
 function checkWindows(G) {
@@ -269,9 +284,91 @@ function work(G, dt, t) {
   if (!hit) return null;
   let got = 0;
   if (T.full) { const wx = Math.floor((hit.s + half) / WW), fl = Math.floor((hit.y - GY0) / FH); got = wipeWindow(hit.f, Math.max(0, Math.min(L.W - 1, wx)), clampFloor(fl), T.rate * dt * CX * CY * shrink); }
+  else if (T.tab === 'sq') got = sqWipe(G, hit, T, shrink * (S.toolScale || 1));
   else { const r = T.r * shrink * (S.toolScale || 1); got = wipe(hit.f, hit.s, hit.y, r, T.rate * dt * shrink); if (T === TOOLS.washer) { got += wipe(hit.f, hit.s - r * 0.9, hit.y, r * 0.7, T.rate * dt * shrink); got += wipe(hit.f, hit.s + r * 0.9, hit.y, r * 0.7, T.rate * dt * shrink); } }
   if (got > 0) G.addCleared(got * S.total / sum0);
   return hit;
+}
+
+/* ---------- realistic squeegee strokes ---------- */
+// A 10 x 10 m patch of the face around the player gets a sharp, high-res wipe mask (red) and a wet layer
+// (water sheen + dirty drips) on top of the coarse dirt grid; it slides along with the player.
+const RG = { f: -1, s0: 0, y0: 0, RW: 10, RH: 10, PX: 1024 / 10, last: null, ang: Math.PI / 2, roll: 0, drips: [], wetOn: 0 };
+RG.cv = document.createElement('canvas'); RG.cv.width = RG.cv.height = 1024; RG.ctx = RG.cv.getContext('2d');
+RG.wcv = document.createElement('canvas'); RG.wcv.width = RG.wcv.height = 1024; RG.wctx = RG.wcv.getContext('2d');
+RG.tex = new THREE.CanvasTexture(RG.cv); RG.wtex = new THREE.CanvasTexture(RG.wcv);
+RG.tmp = document.createElement('canvas'); RG.tmp.width = RG.tmp.height = 1024;
+function regionClear() { RG.f = -1; RG.last = null; RG.drips.length = 0; RG.ctx.fillStyle = '#000'; RG.ctx.fillRect(0, 0, 1024, 1024); RG.wctx.clearRect(0, 0, 1024, 1024); RG.tex.needsUpdate = RG.wtex.needsUpdate = true; for (const F of faces) F.mat.uniforms.uOn.value = 0; }
+const rpx = (s) => (s - RG.s0) * RG.PX, rpy = (y) => (RG.y0 + RG.RH - y) * RG.PX;
+function regionErase(f, s, y, w, h) { if (f !== RG.f) return; RG.ctx.fillStyle = '#000'; RG.ctx.fillRect(rpx(s), rpy(y + h), w * RG.PX, h * RG.PX); RG.tex.needsUpdate = true; }
+function regionAt(f, s, y) {
+  const s0 = s - RG.RW / 2, y0 = y - RG.RH / 2;
+  if (f === RG.f) {
+    const dx = (RG.s0 - s0) * RG.PX, dy = (y0 - RG.y0) * RG.PX;
+    for (const [cv, ctx, bg] of [[RG.cv, RG.ctx, '#000'], [RG.wcv, RG.wctx, null]]) { const tc = RG.tmp.getContext('2d'); tc.clearRect(0, 0, 1024, 1024); tc.drawImage(cv, 0, 0); if (bg) { ctx.fillStyle = bg; ctx.fillRect(0, 0, 1024, 1024); } else ctx.clearRect(0, 0, 1024, 1024); ctx.drawImage(RG.tmp, dx, dy); }
+    for (const d of RG.drips) { d.px += dx; d.py += dy; }
+  } else { RG.ctx.fillStyle = '#000'; RG.ctx.fillRect(0, 0, 1024, 1024); RG.wctx.clearRect(0, 0, 1024, 1024); RG.drips.length = 0; }
+  RG.f = f; RG.s0 = s0; RG.y0 = y0; RG.tex.needsUpdate = RG.wtex.needsUpdate = true;
+  faces.forEach((F, i) => { F.mat.uniforms.uOn.value = i === f ? 1 : 0; F.mat.uniforms.uReg.value.set(s0, y0, RG.RW, RG.RH); });
+}
+function sqWipe(G, hit, T, scale) {
+  if (hit.f !== RG.f || hit.s < RG.s0 + 2 || hit.s > RG.s0 + RG.RW - 2 || hit.y < RG.y0 + 2 || hit.y > RG.y0 + RG.RH - 2) regionAt(hit.f, hit.s, hit.y);
+  const now = performance.now(), p1 = { s: hit.s, y: hit.y }; let p0 = RG.last && RG.last.f === hit.f && now - RG.last.t < 700 ? RG.last : null;
+  RG.last = { f: hit.f, s: p1.s, y: p1.y, t: now };
+  if (!p0) { RG.ang0 = null; RG.fresh = true; return 0; }
+  const ds = p1.s - p0.s, dy = p1.y - p0.y, len = Math.hypot(ds, dy);
+  if (len < 0.004) return 0;                                   // a squeegee only cleans while it moves
+  if (len > 1.5) return 0;
+  // the blade turns to stay across the direction you pull it (the classic S-stroke)
+  const want = Math.atan2(dy, ds) + Math.PI / 2; let dA = ((want - RG.ang) % Math.PI + Math.PI * 1.5) % Math.PI - Math.PI / 2;
+  if (RG.fresh) { RG.ang = want; RG.ang0 = want; RG.fresh = false; } else RG.ang += dA * Math.min(1, len * 6); RG.roll = (((RG.ang % Math.PI) + Math.PI) % Math.PI - Math.PI / 2) * 0.55;
+  const w = 2 * T.r * scale, pass = { 1: 0.62, 2: 0.74, 3: 0.86 }[T.tier] || 0.62;
+  // the blade (a line w wide at angle ang) sweeps a quad from p0 to p1; quads of consecutive frames only share an edge,
+  // so a stroke cleans each spot exactly once and crossing an old stroke is a second pass
+  const a0 = RG.ang0 ?? RG.ang, u0 = [Math.cos(a0) * w / 2, Math.sin(a0) * w / 2], u1 = [Math.cos(RG.ang) * w / 2, Math.sin(RG.ang) * w / 2]; RG.ang0 = RG.ang;
+  const Q = [[p0.s - u0[0], p0.y - u0[1]], [p0.s + u0[0], p0.y + u0[1]], [p1.s + u1[0], p1.y + u1[1]], [p1.s - u1[0], p1.y - u1[1]]];
+  const ctx = RG.ctx, wctx = RG.wctx;
+  for (const c of [ctx, wctx]) { c.beginPath(); c.moveTo(rpx(Q[0][0]), rpy(Q[0][1])); for (let q = 1; q < 4; q++) c.lineTo(rpx(Q[q][0]), rpy(Q[q][1])); c.closePath(); }
+  const F = faces[hit.f], cw = WW / CX, ch = FH / CY, cells = [];
+  const xs = Q.map((q) => q[0]), ys = Q.map((q) => q[1]);
+  const x0 = Math.max(0, Math.floor((Math.min(...xs) + half) / cw - 0.5)), x1 = Math.min(F.nx - 1, Math.ceil((Math.max(...xs) + half) / cw - 0.5)), y0 = Math.max(0, Math.floor((Math.min(...ys) - GY0) / ch - 0.5)), y1 = Math.min(F.ny - 1, Math.ceil((Math.max(...ys) - GY0) / ch - 0.5));
+  const cross = (A, B, x, y) => (B[0] - A[0]) * (y - A[1]) - (B[1] - A[1]) * (x - A[0]);
+  for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) {
+    const px = (xx + 0.5) * cw - half, py = GY0 + (yy + 0.5) * ch; let pos = 0, neg = 0;
+    for (let q = 0; q < 4; q++) { const c = cross(Q[q], Q[(q + 1) % 4], px, py); if (c > 0) pos++; else if (c < 0) neg++; }
+    if (!pos || !neg) cells.push(yy * F.nx + xx);
+  }
+  ctx.fillStyle = `rgba(255,0,0,${pass})`; ctx.fill();
+  wctx.fillStyle = 'rgba(205,226,244,0.14)'; wctx.fill();
+  // water lines left along both ends of the blade
+  wctx.strokeStyle = 'rgba(150,140,120,0.6)'; wctx.lineWidth = 2.5; wctx.lineCap = 'round'; wctx.beginPath();
+  wctx.moveTo(rpx(Q[0][0]), rpy(Q[0][1])); wctx.lineTo(rpx(Q[3][0]), rpy(Q[3][1])); wctx.moveTo(rpx(Q[1][0]), rpy(Q[1][1])); wctx.lineTo(rpx(Q[2][0]), rpy(Q[2][1])); wctx.stroke();
+  RG.tex.needsUpdate = RG.wtex.needsUpdate = true; RG.wetOn = 4;
+  let tot = 0;
+  for (const idx of cells) { const i = idx * 4; for (let j = 0; j < 4; j++) { const b = F.cells[i + j]; if (b <= 0) continue; const a = Math.max(0, b * (1 - pass) - 0.03); F.cells[i + j] = a; tot += b - a; } touched.add(hit.f * 1e6 + Math.floor(Math.floor(idx / F.nx) / CY) * L.W + Math.floor((idx % F.nx) / CX)); }
+  F.dirty = true; sumAll -= tot;
+  // dirty water runs off the blade and trickles down the glass
+  const drips = Math.random() < Math.min(0.9, len * 3) ? 1 + (Math.random() < 0.4) : 0;
+  for (let q = 0; q < drips && RG.drips.length < 70; q++) {
+    const u = rand(-w / 2, w / 2), lowS = p1.s + u * Math.cos(RG.ang), lowY = p1.y + u * Math.sin(RG.ang) - 0.03;
+    RG.drips.push({ px: rpx(lowS), py: rpy(lowY), vy: rand(0.15, 0.55) * RG.PX, life: rand(0.8, 2.6), wd: rand(1.4, 3.2), dirty: tot > 0.05 ? 1 : 0.4 });
+  }
+  return tot;
+}
+function regionTick(dt) {
+  if (RG.f < 0 || !(dt > 0)) return;
+  const w = RG.wctx;
+  for (let i = RG.drips.length - 1; i >= 0; i--) {
+    const d = RG.drips[i], ny = d.py + d.vy * dt * (0.6 + Math.random() * 0.8); d.vy *= 0.995;
+    w.strokeStyle = `rgba(${d.dirty > 0.5 ? '128,108,82' : '170,190,205'},0.85)`; w.lineWidth = d.wd; w.lineCap = 'round';
+    w.beginPath(); w.moveTo(d.px, d.py); d.px += (Math.random() - 0.5) * 0.6; w.lineTo(d.px, ny); w.stroke(); d.py = ny;
+    d.life -= dt; if (d.life <= 0 || d.py > 1024) RG.drips.splice(i, 1);
+  }
+  // the glass dries: the wet layer slowly fades away
+  if (RG.wetOn > 0 || RG.drips.length) {
+    w.globalCompositeOperation = 'destination-out'; w.fillStyle = `rgba(0,0,0,${Math.min(1, dt * 0.22)})`; w.fillRect(0, 0, 1024, 1024); w.globalCompositeOperation = 'source-over';
+    RG.wtex.needsUpdate = true; RG.wetOn -= dt * (RG.drips.length ? 0 : 0.35);
+  }
 }
 
 /* ---------- helpers & pranks ---------- */
@@ -340,6 +437,9 @@ function tick(G, dt, t) {
   if (spinner) spinner.rotateZ(dt * (working ? 30 : 3));
   if (toolTemp && !G.fxOn('randtool')) { toolTemp = null; equip(G, toolKey); G.msg('The random tool ran out', 'w'); }
   const hit = working ? work(G, dt, t) : null;
+  if (!working || !hit) RG.last = null;
+  regionTick(dt);
+  const roll = working && T.tab === 'sq' ? RG.roll : 0; toolGroup.rotation.z += (roll - toolGroup.rotation.z) * Math.min(1, dt * 12);
   // spray stream from the nozzle to where you aim
   const sp = spray.geometry.attributes.position, sa = sp.array;
   spray.visible = !!(working && T.spray);
