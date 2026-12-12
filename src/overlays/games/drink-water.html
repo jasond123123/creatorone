@@ -1,0 +1,295 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Drink the Water</title>
+<link rel="stylesheet" href="../overlay.css">
+</head><body>
+<script src="../overlay.js"></script>
+<script src="ps-data.js"></script>
+<script type="module">
+import { createGame, THREE, canvasTex, rand, loadModel, loadMap } from './psgame.js';
+
+const LEVELS = [
+  { name: 'Sunny Lagoon', amount: 1.05e6, R: 30, dep: 6 },
+  { name: 'Shipwreck Bay', amount: 4.99e6, R: 36, dep: 8 },
+  { name: 'Tiki Cove', amount: 9.99e6, R: 42, dep: 10 },
+  { name: 'Coral Reef Isle', amount: 2e7, R: 48, dep: 12 },
+  { name: 'Paradise Atoll', amount: 5.04e7, R: 56, dep: 14 },
+];
+const SK = [0.0025, 0.004, 0.0065, 0.01, 0.016, 0.026], REACH = [5, 6, 7.5, 9, 11, 14];
+const BLADDER_UP = [1500, 6000, 25000, 100000, 400000];
+let L, R = 30, dep = 6, world, toolGroup, lagoon, sea, waterY = -0.1, krakenG = null, tentacles = [], rune = null, whirl = null;
+const run = { coins: 0, tier: 0, owned: new Set([0]), bl: 0 };
+const lvl = { bonus: 0, mul: 1, bladder: 0, cap: 560000, chests: [], potty: 0, add: 0, drainFx: null, sponge: null, wave: null, gull: null, carry: null, lift: null };
+const DEF = {
+  id: 'drink-water', name: 'Drink the Water', counter: 'Water', verb: 'DRINK', eyeHeight: 1.65,
+  logoHtml: '<span style="color:#fff">DRINK THE</span><br><span style="color:#7ff0ff;font-size:104px">WATER</span>',
+  winGhost: 'BONE DRY!', winText: 'Every lagoon is empty. What a thirst!',
+  css: `:root{--o:#0b4a6b;--accent:#7ff0ff}
+    #blBox{position:fixed;right:22px;top:20px;z-index:3;font-family:'Luckiest Guy',Sora;color:#fff;text-align:right}
+    #blBox .pill{display:flex;align-items:center;gap:10px;background:linear-gradient(#3fb6ff,#1572d6);border:3px solid #d6f3ff;border-radius:99px;padding:6px 14px;box-shadow:0 6px 18px rgba(0,0,0,.35);font-size:18px}
+    #blBox .bar{width:160px;height:14px;border-radius:99px;background:rgba(0,0,0,.35);overflow:hidden}#blBox .bar i{display:block;height:100%;background:linear-gradient(90deg,#fff36b,#ffcf2e);transition:width .15s}
+    #blBox .pill.full .bar i{background:linear-gradient(90deg,#ff6a5c,#e0302c)}#blBox .pill.full{animation:pulse .6s infinite alternate}@keyframes pulse{to{filter:brightness(1.35)}}
+    #blBox .coins{display:inline-flex;gap:6px;margin-top:8px;background:linear-gradient(#ffd84d,#f0a812);border:3px solid #fff3c4;border-radius:99px;padding:4px 14px;font-size:18px;color:#5a3a00}
+    #near{position:fixed;left:50%;top:62%;transform:translateX(-50%);z-index:3;font:400 22px 'Luckiest Guy';color:#fff;background:rgba(10,90,160,.88);border:3px solid #d6f3ff;border-radius:14px;padding:6px 16px;display:none;text-align:center}
+    #near i{display:block;height:8px;margin-top:6px;border-radius:99px;background:#fff36b;width:0}
+    body.inmenu #blBox,body.inmenu #near{display:none}
+    #tshop{position:fixed;inset:0;z-index:12;display:none;place-items:center;background:rgba(0,0,0,.35);backdrop-filter:blur(6px)}
+    #tshop .box{width:min(880px,92vw);border-radius:24px;background:linear-gradient(180deg,#f2c86f,#d49a3a);border:5px solid #fff3d6;padding:22px 24px;box-shadow:0 20px 50px rgba(0,0,0,.5);font-family:'Luckiest Guy',Sora;color:#fff}
+    #tshop .top{display:flex;align-items:center;gap:14px}#tshop h2{margin:0;font-size:40px;font-weight:400;flex:1}#tshop .cn{background:#6b4310;border-radius:12px;padding:6px 14px;font-size:22px;color:#ffe066}
+    #tshop .x{border:0;border-radius:12px;padding:8px 16px;font:400 20px 'Luckiest Guy';color:#fff;background:linear-gradient(#ff6a5c,#e0302c);cursor:pointer}
+    #tshop .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:14px;max-height:58vh;overflow:auto}
+    #tshop .it{background:rgba(90,55,10,.35);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}#tshop .it .nm{font-size:20px}#tshop .it .d{font:600 12px Sora;opacity:.95;min-height:30px}
+    #tshop .it button{margin-top:auto;border:0;border-radius:12px;padding:9px;font:400 18px 'Luckiest Guy';color:#fff;cursor:pointer;background:linear-gradient(#3fb6ff,#1572d6)}#tshop .it button.eq{background:linear-gradient(#7be04a,#3fae22)}#tshop .it button.in,#tshop .it button:disabled{background:#8a6a3a;cursor:default;opacity:.85}
+    #tshop .foot{font:600 12px Sora;opacity:.9;margin-top:10px;text-align:center}`,
+  levels: LEVELS.map((l) => ({ ...l, title: true })), tornadoName: 'WATERSPOUT!', debrisColor: 0x9fe6ff, removeColor: '#7ff0ff',
+  resetBy: 'SUMMONED BY', savedTitle: 'DIVINE CHAINS', savedLine: 'The Kraken is dragged back to the deep',
+  shop: (G) => openShop(G),
+  init(G) {
+    world = new THREE.Group(); G.scene.add(world);
+    toolGroup = new THREE.Group(); G.toolHolder.add(toolGroup);
+    lagoon = new THREE.Mesh(new THREE.CircleGeometry(1, 96), waterMat(0.82)); lagoon.rotation.x = -Math.PI / 2; lagoon.renderOrder = 1; G.scene.add(lagoon);
+    sea = new THREE.Mesh(new THREE.RingGeometry(1, 30, 96, 1), waterMat(0.92)); sea.rotation.x = -Math.PI / 2; G.scene.add(sea);
+    document.body.insertAdjacentHTML('beforeend', `<div id="blBox" class="ol"><div class="pill"><span>BLADDER</span><div class="bar"><i></i></div><span class="bv">0%</span></div><div class="coins">🪙 <b class="cc">0</b></div></div><div id="near"></div>
+      <div id="tshop"><div class="box"><div class="top"><h2 class="ol">ISLAND TRADER</h2><div class="cn ol">🪙 0</div><button class="x">CLOSE</button></div><div style="font:600 13px Sora;margin-top:4px">Better straws and a bigger bladder, paid with the coins you earn drinking.</div><div class="grid"></div><div class="foot">E, X or Esc: close · The game keeps running while the shop is open</div></div></div>`);
+    document.querySelector('#tshop .x').onclick = () => closeShop(G);
+    document.querySelector('#tshop .grid').onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) buy(G, b.dataset.k); };
+  },
+  onNewRun(G) { run.coins = +G.cust('startCoins') || 0; run.tier = 0; run.owned = new Set([0]); run.bl = 0; },
+  buildLevel(G, i) {
+    L = LEVELS[i]; R = L.R; dep = L.dep; world.clear(); clearFx(G);
+    lvl.bonus = 0; lvl.mul = G.cust('difficulty') === 'extreme' ? 0.5 : 1; lvl.bladder = 0; lvl.potty = 0; lvl.add = 0;
+    lvl.cap = (+G.cust('bladder') || 560000);
+    G.scene.background = canvasTex(16, 256, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#3f9fe8'); g.addColorStop(0.6, '#cfefff'); g.addColorStop(1, '#e9f8ff'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
+    G.scene.fog = new THREE.Fog(0xcfefff, 150, 700);
+    loadMap('map_island_' + (i + 1)).then((m) => { if (m && game.S.level === i) world.add(m); });
+    sea.scale.setScalar(R + 30); sea.position.y = -0.25;
+    equipStraw(G); setWater(); drawHud(G);
+  },
+  spawn() { return { pos: new THREE.Vector3(0, 1.2, R + 6), yaw: 0, pitch: -0.3 }; },
+  menuCam(G) { G.S.pos.set(R * 0.4, 16, R + 34); G.S.yaw = 0.25; G.S.pitch = -0.42; },
+  groundAt(G, x, z) { return groundH(x, z); },
+  bounds() { return [-(R + 26), R + 26, -(R + 26), R + 26]; },
+  lockMove: (G) => !!lvl.lift || !!lvl.carry,
+  lockWork: () => shopOpen,
+  customMove(G, dt) {
+    const S = G.S;
+    if (lvl.carry) { lvl.carry.t += dt; const k = Math.min(1, lvl.carry.t / 1.8); S.pos.lerpVectors(lvl.carry.from, lvl.carry.to, k); S.pos.y += Math.sin(k * Math.PI) * 5; if (k >= 1) lvl.carry = null; return true; }
+    if (lvl.lift) { lvl.lift.t += dt; const k = Math.min(1, lvl.lift.t / 3); S.pos.lerpVectors(lvl.lift.from, lvl.lift.to, k * k * (3 - 2 * k)); S.pos.x += Math.sin(performance.now() / 400) * 0.3 * k; S.groundY = S.pos.y; return true; }
+    return false;
+  },
+  onKey(G, code) {
+    if (code === 'KeyE' && G.S.state === 'play') { if (shopOpen) closeShop(G); else if (nearTrader()) openShop(G); }
+    if ((code === 'KeyX' || code === 'Escape') && shopOpen) closeShop(G);
+  },
+  drawExtra: (G) => drawHud(G),
+  applyAmount(G, d) { const S = G.S; if (d < 0) { const t = Math.min(S.left, -d); S.left -= t; G.addCleared(t); setWater(); return t; } const a = Math.min(d, S.total * 1.15 - S.left); S.left += a; setWater(); return a; },
+  onResetStart(G, kind, user) { kraken(G); G.big('THE KRAKEN IS COMING!', '#ff4d6d', user, { verb: 'SUMMONED BY', line: 'Send a Save before the countdown ends!' }, 4000); },
+  onResetEnd(G, saved) { if (saved) divineChains(G); else { krakenOff(G); lvl.lift = null; } },
+  onLevelDone(G, i) { const b = Math.round(G.S.total / 1000 * (+G.cust('coinsPer1000') || 3) * 0.2); run.coins += b; G.msg(`Lagoon drained! +${b.toLocaleString('en-US')} coins`, 'y'); drawHud(G); },
+  events: {
+    empty: (G, n, o, u) => { lvl.bladder = 0; G.pop('BLADDER EMPTIED!', '#7dff8f', u && u.name.toUpperCase()); },
+    bigger: (G, n, o, u) => { lvl.mul *= Math.pow(1.25, n); G.pop('BIGGER BLADDER!', '#7dff8f', u && u.name.toUpperCase()); },
+    tinybl: (G, n, o, u) => { lvl.mul /= Math.pow(1.25, n); lvl.bladder = Math.min(lvl.bladder, cap()); G.pop('TINY BLADDER!', '#ff5a5a', u && u.name.toUpperCase()); },
+    fill: (G, n, o, u) => { lvl.bladder = Math.min(cap(), lvl.bladder + cap() * 0.35 * n); G.pop('BLADDER FILLED!', '#ff5a5a', u && u.name.toUpperCase()); if (lvl.bladder >= cap()) G.msg('Bladder full! Find the porta-potty and hold E', 'r'); },
+    unlock: (G, n, o, u) => { G.S.fx.lock = 0; G.pop('POTTIES OPEN!', '#7dff8f', u && u.name.toUpperCase()); },
+    lock: (G, n, o, u) => { const cur = Math.max(0, (G.S.fx.lock || 0) - performance.now() / 1000); G.fxAdd('lock', Math.min(20 * n, 180 - cur)); G.pop('POTTIES LOCKED!', '#ff5a5a', u && u.name.toUpperCase()); },
+    turbo: (G, n, o, u) => { lvl.turbo = (lvl.turbo || []).concat(Array.from({ length: n }, () => performance.now() / 1000 + (o.per || 30))); G.pop('TURBO SIPS!', '#7dff8f', u && u.name.toUpperCase()); },
+    slowsip: (G, n, o, u) => { lvl.slow = (lvl.slow || []).concat(Array.from({ length: n }, () => performance.now() / 1000 + 30)); G.pop('SLOW SIPS!', '#ff5a5a', u && u.name.toUpperCase()); },
+    upgrade: (G, n, o, u) => { lvl.bonus = Math.min(5 - run.tier, lvl.bonus + n); equipStraw(G); G.pop('UPGRADE!', '#7dff8f', u && u.name.toUpperCase()); G.msg(`${straws()[tier()].name} equipped`, 'y'); },
+    downgrade: (G, n, o, u) => { lvl.bonus = Math.max(-run.tier, lvl.bonus - n); equipStraw(G); G.pop('DOWNGRADE!', '#ff5a5a', u && u.name.toUpperCase()); G.msg(`${straws()[tier()].name} equipped`, 'r'); },
+    treasure: (G, n, o, u) => { for (let i = 0; i < Math.min(10, n); i++) chest(G); G.pop('TREASURE!', '#ffd84d', u && u.name.toUpperCase()); },
+    levelup: (G, n, o, u) => { G.pop('LEVEL UP!', '#7dff8f', u && u.name.toUpperCase()); DEF.onLevelDone(G, G.S.level); G.nextLevel(); },
+    leveldown: (G, n, o, u) => { G.pop('LEVEL DOWN!', '#ff5a5a', u && u.name.toUpperCase()); if (G.S.level > 0) G.startLevel(G.S.level - 1); },
+    plug: (G, n, o, u) => { const amt = share(G, o) * n; lvl.drainFx = { t: 0, amt, left: amt }; plugFx(G); G.pop('PLUG PULLED!', '#7dff8f', u && u.name.toUpperCase()); },
+    sponge: (G, n, o, u) => { const amt = share(G, o) * n; spongeFx(G, amt); G.pop('MEGA SPONGE!', '#7dff8f', u && u.name.toUpperCase()); },
+    golden: (G, n, o, u) => { G.fxAdd('golden', (o.duration || 20) * n); equipStraw(G); G.pop('GOLDEN STRAW!', '#ffd84d', u && u.name.toUpperCase()); },
+    tsunami: (G, n, o, u) => { const amt = share(G, o) * n; tsunamiFx(G, amt); G.pop('TSUNAMI!', '#ff3b3b', u && u.name.toUpperCase()); },
+    shrink: (G, n, o, u) => { G.fxAdd('shrink', (o.duration || 20) * n); G.pop('STRAW SHRINK!', '#ff5a5a', u && u.name.toUpperCase()); },
+    clog: (G, n, o, u) => { G.fxAdd('clog', (o.duration || 8) * n); G.pop('CLOGGED STRAW!', '#ff5a5a', u && u.name.toUpperCase()); G.msg('A fish is stuck in your straw!', 'r'); },
+    theft: (G, n, o, u) => { G.fxAdd('theft', (o.duration || 10) * n); gullFx(G); G.pop('STRAW THEFT!', '#ff5a5a', u && u.name.toUpperCase()); G.msg('A seagull stole your straw!', 'r'); },
+    knockback: (G, n, o, u) => { const S = G.S; S.vel.x += Math.sin(S.yaw) * 10; S.vel.z += Math.cos(S.yaw) * 10; S.vel.y = 3; S.onGround = false; G.pop('KNOCKBACK!', '#ff5a5a', u && u.name.toUpperCase()); },
+  },
+  update(G, dt, t) { tick(G, dt, t); },
+};
+const game = createGame(DEF);
+const S = game.S;
+const share = (G, o) => (o.exact > 0 ? o.exact : (o.share ?? 5) / 100 * G.S.total);
+const straws = () => { const v = game.cust('straws'); const list = Array.isArray(v) && v.length ? v : [['Party Straw', 0], ['Super Sipper', 750], ['Clear Gulper', 5400], ['Tide Hose Straw', 28100], ['Ocean Guzzler 9000', 117000], ['Slurpanator 6000', 2000000]]; const hard = { hard: 1.5, extreme: 2 }[game.cust('difficulty')] || 1; return list.map(([name, price, on], i) => ({ name, price: Math.round(price * hard), on: on !== false, i })); };
+const tier = () => Math.max(0, Math.min(5, run.tier + lvl.bonus));
+const cap = () => Math.min(+game.cust('bladderMax') || 73920000, lvl.cap * Math.pow(1.5, run.bl) * lvl.mul);
+const POTTIES = () => (S.level >= 1 ? [0, 3, -3] : [0]).map((z) => new THREE.Vector3(-(R + 12) + 1.1, 1.2, z));
+const TRADER = () => new THREE.Vector3(0, 1.2, -(R + 12));
+const nearTrader = () => Math.hypot(S.pos.x - TRADER().x, S.pos.z - TRADER().z) < 4.2;
+const nearPotty = () => POTTIES().some((p) => Math.hypot(S.pos.x - p.x, S.pos.z - p.z) < 2.4);
+
+/* ---------- island shape (same profile as the Blender map) ---------- */
+function prof() { const p = []; for (let k = 0; k <= 12; k++) p.push([R * k / 12, -dep * (1 - (k / 12) ** 2)]); return p.concat([[R + 3, 1.2], [R + 22, 1.2], [R + 28, 0.3], [R + 34, -2], [R + 60, -3], [420, -3]]); }
+function groundH(x, z) {
+  const r = Math.hypot(x, z), p = prof(); let h = -3;
+  for (let i = 0; i < p.length - 1; i++) if (r <= p[i + 1][0]) { const k = (r - p[i][0]) / (p[i + 1][0] - p[i][0]); h = p[i][1] + (p[i + 1][1] - p[i][1]) * k; break; }
+  const pl = S.level < 2 ? 20 : 30; if (x > R + 4 - pl && x < R + 4 && Math.abs(z - 8) < 1.1) h = Math.max(h, 1.64);
+  return h;
+}
+function waterR(y) { if (y <= -dep) return 0.1; if (y < 0) return R * Math.sqrt(1 + y / dep); return R + Math.min(3, y / 1.2 * 3); }
+function setWater() {
+  const f = Math.max(0, S.left / S.total);
+  waterY = f <= 1 ? -dep + 0.12 + (dep - 0.22) * Math.pow(f, 0.8) : -0.1 + (f - 1) * 4;
+  const r = waterR(waterY) + 0.3; lagoon.position.set(0, waterY, 0); lagoon.scale.set(r, r, 1); lagoon.visible = S.left > 0;
+}
+function waterMat(alpha) {
+  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: { value: 0 }, uA: { value: alpha }, uStorm: { value: 0 } },
+    vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform float uT; uniform float uA; uniform float uStorm; varying vec3 vW;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+      float n(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), u.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), u.x), u.y); }
+      void main(){
+        vec2 p = vW.xz * 0.18; float w = n(p + uT * 0.25) * 0.6 + n(p * 2.3 - uT * 0.35) * 0.4;
+        float d = clamp(length(vW.xz) / 90.0, 0.0, 1.0);
+        vec3 shallow = vec3(0.45, 0.93, 0.92), deep = vec3(0.08, 0.5, 0.85);
+        vec3 col = mix(shallow, deep, smoothstep(0.2, 0.9, d) * 0.7 + w * 0.3);
+        float sp = smoothstep(0.82, 0.95, n(p * 6.0 + uT * 0.8)) * 0.7;
+        col += sp; col = mix(col, vec3(0.18, 0.24, 0.3), uStorm);
+        gl_FragColor = vec4(col, uA);
+        #include <colorspace_fragment>
+      }` });
+}
+
+/* ---------- straw ---------- */
+function equipStraw(G) {
+  const k = tier(); G.setTool(straws()[k].name);
+  loadModel('straw_' + (k + 1)).then((m) => { if (!m || tier() !== k) return; toolGroup.clear(); m.traverse((o) => { if (o.isMesh) { o.castShadow = false; if (G.fxOn('golden')) { o.material = o.material.clone(); o.material.color.set(0xffd24a); o.material.metalness = 1; o.material.roughness = 0.2; } } }); toolGroup.add(m); toolGroup.userData.gold = G.fxOn('golden'); });
+}
+const cam = new THREE.Vector3(), dir = new THREE.Vector3(), hit = new THREE.Vector3();
+let coinAcc = 0;
+function sip(G, dt) {
+  if (G.fxOn('clog') || G.fxOn('theft')) return false;
+  if (lvl.bladder >= cap() - 1e-6) { if (!sip.m || performance.now() - sip.m > 4000) { sip.m = performance.now(); G.pop('BLADDER FULL!', '#ff5a5a'); G.msg('Bladder full! Find the porta-potty and hold E', 'r'); } return false; }
+  G.camera.getWorldPosition(cam); G.camera.getWorldDirection(dir); if (dir.y > -0.03 || S.left <= 0) return false;
+  const t = (waterY - cam.y) / dir.y, reach = REACH[tier()] * (G.fxOn('shrink') ? 0.5 : 1); if (t > reach * 1.6) return false;
+  hit.copy(cam).addScaledVector(dir, t); if (Math.hypot(hit.x, hit.z) > waterR(waterY)) return false;
+  const now = performance.now() / 1000; lvl.turbo = (lvl.turbo || []).filter((x) => x > now); lvl.slow = (lvl.slow || []).filter((x) => x > now);
+  const diff = { easy: 1.3, normal: 1, hard: 0.8, extreme: 0.6 }[G.cust('difficulty')] || 1;
+  const rate = S.total * SK[tier()] * (+G.cust('drinkSpeed') || 1) * diff * Math.pow(1.5, lvl.turbo.length) / Math.pow(1.5, lvl.slow.length) * (G.fxOn('golden') ? 2 : 1) * (G.fxOn('shrink') ? 0.5 : 1);
+  const take = Math.min(S.left, rate * dt, cap() - lvl.bladder); S.left -= take; lvl.bladder += take; G.addCleared(take);
+  coinAcc += take / 1000 * (+G.cust('coinsPer1000') || 3); const c = Math.floor(coinAcc); if (c > 0) { coinAcc -= c; run.coins += c; }
+  if (!sip.p || performance.now() - sip.p > 900) { sip.p = performance.now(); G.pop(`-${Math.round(rate).toLocaleString('en-US')}`, '#7ff0ff'); }
+  setWater(); return true;
+}
+
+/* ---------- live events ---------- */
+function chest(G) {
+  const g = new THREE.Group(); world.add(g); loadModel('asset_chest').then((m) => m && g.add(m));
+  let x, z, k = 0; do { const a = rand(0, 6.28), r = rand(3, 10); x = S.pos.x + Math.cos(a) * r; z = S.pos.z + Math.sin(a) * r; } while (groundH(x, z) < waterY && k++ < 20);
+  g.position.set(x, groundH(x, z), z); g.userData.coins = Math.round(rand(150, 400) * (S.level + 1)); lvl.chests.push(g);
+}
+function plugFx(G) { if (whirl) G.scene.remove(whirl); whirl = new THREE.Group(); G.scene.add(whirl); const d = new THREE.Mesh(new THREE.RingGeometry(0.5, 1, 48, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })); d.rotation.x = -Math.PI / 2; whirl.add(d); loadModel('asset_plug').then((m) => { if (m && whirl) { m.position.y = -0.5; whirl.add(m); } }); }
+function spongeFx(G, amt) { const g = new THREE.Group(); G.scene.add(g); loadModel('asset_sponge').then((m) => m && g.add(m)); g.position.set(rand(-R * 0.3, R * 0.3), 40, rand(-R * 0.3, R * 0.3)); lvl.sponge = { g, t: 0, amt, left: amt }; }
+function tsunamiFx(G, amt) {
+  const g = new THREE.Mesh(new THREE.CylinderGeometry(R + 60, R + 60, 9, 64, 1, true, -0.9, 1.8), new THREE.MeshStandardMaterial({ color: 0x3fc6d8, transparent: true, opacity: 0.85, side: THREE.DoubleSide, roughness: 0.2 }));
+  const a = Math.atan2(S.pos.x, S.pos.z); g.rotation.y = a; G.scene.add(g); lvl.wave = { g, t: 0, amt, left: amt, a }; G.fxAdd('quake', 3); S.quakeI = 0.6;
+}
+function gullFx(G) { const g = new THREE.Group(); G.scene.add(g); loadModel('asset_seagull').then((m) => m && g.add(m)); lvl.gull = { g, t: 0, from: S.pos.clone().add(new THREE.Vector3(-30, 12, -20)) }; }
+function kraken(G) {
+  krakenOff(G); krakenG = new THREE.Group(); G.scene.add(krakenG); loadModel('asset_kraken').then((m) => { if (m && krakenG) { m.scale.setScalar(1.15 * ((+G.cust('krakenSize') || 115) / 115)); krakenG.add(m); } });
+  krakenG.position.set(0, waterY - 12, 0); krakenG.userData = { t: 0 };
+  const mat = new THREE.MeshStandardMaterial({ color: 0xbe2328, roughness: 0.45 });
+  tentacles = Array.from({ length: 7 }, (_, i) => { const m = new THREE.Mesh(new THREE.BufferGeometry(), mat); G.scene.add(m); return { m, i }; });
+  if (whirl) G.scene.remove(whirl); plugFx(G);
+  lvl.lift = { t: 0, from: S.pos.clone(), to: new THREE.Vector3(S.pos.x * 0.35, 14, S.pos.z * 0.35) };
+}
+function krakenOff(G) { if (krakenG) G.scene.remove(krakenG); krakenG = null; tentacles.forEach((t) => G.scene.remove(t.m)); tentacles = []; if (rune) { G.scene.remove(rune); rune = null; } if (whirl && !lvl.drainFx) { G.scene.remove(whirl); whirl = null; } }
+function divineChains(G) {
+  rune = new THREE.Group(); G.scene.add(rune);
+  const gold = new THREE.MeshBasicMaterial({ color: 0xffd24a });
+  for (const [r, w] of [[9, 0.35], [7.4, 0.18], [5.8, 0.25]]) { const t = new THREE.Mesh(new THREE.TorusGeometry(r, w, 8, 96), gold); t.rotation.x = Math.PI / 2; rune.add(t); }
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 1.4), gold); b.position.set(Math.cos(a) * 6.6, 0, Math.sin(a) * 6.6); b.rotation.y = -a; rune.add(b); }
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(9, 64), new THREE.MeshBasicMaterial({ color: 0xfff2b0, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false })); glow.rotation.x = Math.PI / 2; rune.add(glow);
+  rune.position.set(0, 30, 0);
+  loadModel('asset_chain_link').then((m) => { if (!m || !rune) return; for (let c = 0; c < 6; c++) for (let i = 0; i < 22; i++) { const l = m.clone(); const a = c / 6 * Math.PI * 2; l.position.set(Math.cos(a) * 6 * (1 - i / 22) + Math.cos(a) * 1.5, -i * 1.1, Math.sin(a) * 6 * (1 - i / 22)); l.rotation.y = i % 2 ? Math.PI / 2 : 0; rune.add(l); } });
+  if (krakenG) krakenG.userData.sink = 0;
+  lvl.lift = null; lvl.carry = { t: 0, from: S.pos.clone(), to: new THREE.Vector3(0, 1.2, R + 6) };
+}
+function clearFx(G) {
+  krakenOff(G); lvl.lift = null; lvl.carry = null;
+  for (const c of lvl.chests) world.remove(c); lvl.chests = [];
+  if (whirl) { G.scene.remove(whirl); whirl = null; } lvl.drainFx = null;
+  if (lvl.sponge) { G.scene.remove(lvl.sponge.g); lvl.sponge = null; } if (lvl.wave) { G.scene.remove(lvl.wave.g); lvl.wave = null; } if (lvl.gull) { G.scene.remove(lvl.gull.g); lvl.gull = null; }
+}
+function tentacleGeo(t, i, time, grab) {
+  const base = krakenG.position.clone().add(new THREE.Vector3(Math.cos(i / 7 * 6.28) * 2.6, 1.5, Math.sin(i / 7 * 6.28) * 2.6)), pts = [];
+  const tip = grab ? S.pos.clone().add(new THREE.Vector3(0, 0.9, 0)) : base.clone().add(new THREE.Vector3(Math.cos(i / 7 * 6.28) * 9, 6 + Math.sin(time * 1.5 + i) * 3, Math.sin(i / 7 * 6.28) * 9));
+  for (let k = 0; k <= 10; k++) { const f = k / 10, p = base.clone().lerp(tip, f); p.y += Math.sin(f * Math.PI) * 5; p.x += Math.sin(time * 2 + i + f * 4) * 1.2 * f; p.z += Math.cos(time * 2 + i + f * 4) * 1.2 * f; pts.push(p); }
+  const curve = new THREE.CatmullRomCurve3(pts); t.m.geometry.dispose();
+  const g = new THREE.TubeGeometry(curve, 40, 0.9, 10, false), pa = g.attributes.position; // taper to the tip
+  for (let v = 0; v < pa.count; v++) { const seg = Math.floor(v / 11) / 40, c = curve.getPointAt(Math.min(1, seg)); const s = 1 - seg * 0.85; pa.setXYZ(v, c.x + (pa.getX(v) - c.x) * s, c.y + (pa.getY(v) - c.y) * s, c.z + (pa.getZ(v) - c.z) * s); }
+  g.computeVertexNormals(); t.m.geometry = g;
+}
+
+/* ---------- frame ---------- */
+function tick(G, dt, t) {
+  if (!L) return;
+  lagoon.material.uniforms.uT.value = t; sea.material.uniforms.uT.value = t;
+  const storm = krakenG && !rune ? 1 : 0; const st = lagoon.material.uniforms.uStorm; st.value += (storm * 0.6 - st.value) * Math.min(1, dt * 2); sea.material.uniforms.uStorm.value = st.value;
+  DEF.sunI = 2.2 - st.value * 2.4; DEF.hemiI = 1.1 - st.value * 0.9;
+  if (G.fxOn('golden') !== !!toolGroup.userData.gold) equipStraw(G);
+  toolGroup.visible = S.state !== 'menu' && !G.fxOn('theft');
+  const working = S.working && S.state === 'play' && !shopOpen && !lvl.lift;
+  const sipping = working && dt > 0 ? sip(G, dt) : false;
+  toolGroup.position.set(0, sipping ? Math.sin(t * 8) * 0.01 : 0, sipping ? -0.05 : 0);
+  // porta-potty: hold E
+  const near = document.getElementById('near');
+  if (S.state === 'play' && nearPotty() && !shopOpen) {
+    const locked = G.fxOn('lock'); near.style.display = 'block';
+    if (locked) { near.innerHTML = `LOCKED · ${Math.ceil((S.fx.lock || 0) - performance.now() / 1000)} S`; lvl.potty = 0; }
+    else { near.innerHTML = `HOLD E · PORTA-POTTY<i style="width:${Math.min(100, lvl.potty / 1.4 * 100)}%"></i>`; if (keys.KeyE && lvl.bladder > 0) { lvl.potty += dt; if (lvl.potty >= 1.4) { lvl.potty = 0; lvl.bladder = 0; G.pop('AHH!', '#7dff8f'); G.msg('Much better! Back to drinking', 'g'); } } else lvl.potty = 0; }
+  } else if (S.state === 'play' && nearTrader() && !shopOpen) { near.style.display = 'block'; near.textContent = 'E · ISLAND TRADER'; }
+  else near.style.display = 'none';
+  // treasure pick-up
+  for (let i = lvl.chests.length - 1; i >= 0; i--) { const c = lvl.chests[i]; c.rotation.y += dt; if (Math.hypot(c.position.x - S.pos.x, c.position.z - S.pos.z) < 1.5) { run.coins += c.userData.coins; G.pop(`+${c.userData.coins} COINS`, '#ffd84d'); world.remove(c); lvl.chests.splice(i, 1); } }
+  // plug whirlpool
+  if (whirl) { whirl.position.set(0, waterY + 0.05, 0); whirl.rotation.y -= dt * 3; whirl.scale.setScalar(4 + Math.sin(t * 2) * 0.3); }
+  if (lvl.drainFx && S.state === 'play') { const d = lvl.drainFx; d.t += dt; const take = Math.min(d.left, d.amt * dt / 6, S.left); d.left -= take; S.left -= take; G.addCleared(take); setWater(); if (d.t > 6.5) { lvl.drainFx = null; if (!krakenG && whirl) { G.scene.remove(whirl); whirl = null; } } }
+  // mega sponge: drops in, swells, lifted away
+  if (lvl.sponge) { const s = lvl.sponge; s.t += dt; if (s.t < 1.5) s.g.position.y = Math.max(waterY + 1, 40 - s.t * 30); else if (s.t < 6) { const take = Math.min(s.left, s.amt * dt / 4.5, S.left); s.left -= take; S.left -= take; G.addCleared(take); setWater(); s.g.position.y = waterY + 1; s.g.scale.setScalar(2 + (s.t - 1.5) * 0.6); } else { s.g.position.y += dt * 12; if (s.t > 9) { G.scene.remove(s.g); lvl.sponge = null; } } }
+  // tsunami: a wall of water rolls in and floods back
+  if (lvl.wave) { const w = lvl.wave; w.t += dt; const k = Math.min(1, w.t / 4); w.g.scale.setScalar(1 - k * 0.75); w.g.position.y = -1 + Math.sin(k * Math.PI) * 4; w.g.material.opacity = 0.85 * (1 - Math.max(0, k - 0.8) * 5); const add = Math.min(w.left, w.amt * dt / 4); w.left -= add; S.left = Math.min(S.total * 1.15, S.left + add); setWater(); if (k > 0.7 && !w.hit) { w.hit = 1; S.vel.x -= Math.sin(w.a) * 7; S.vel.z -= Math.cos(w.a) * 7; S.vel.y = 4; S.onGround = false; } if (w.t > 4.2) { G.scene.remove(w.g); lvl.wave = null; } }
+  // seagull flies off with the straw and brings it back
+  if (lvl.gull) { const g = lvl.gull, on = G.fxOn('theft'); g.t += dt; const head = S.pos.clone().add(new THREE.Vector3(0, 2.2, 0)), away = head.clone().add(new THREE.Vector3(40, 18, -30)); if (on) g.g.position.lerpVectors(g.t < 1.2 ? g.from : head, g.t < 1.2 ? head : away, g.t < 1.2 ? g.t / 1.2 : Math.min(1, (g.t - 1.2) / 3)); else { g.back = (g.back || 0) + dt; g.g.position.lerpVectors(away, head, Math.min(1, g.back / 1.5)); if (g.back > 1.8) { G.scene.remove(g.g); lvl.gull = null; G.msg('The seagull brought your straw back', 'g'); } } if (lvl.gull) { g.g.lookAt(head); g.g.rotateY(Math.PI); } }
+  // kraken
+  if (krakenG) {
+    const u = krakenG.userData; u.t += dt;
+    if (u.sink != null) { u.sink += dt; krakenG.position.y -= dt * 8; if (rune) { rune.rotation.y += dt; rune.position.y = Math.max(waterY + 8, 30 - u.sink * 10); } if (u.sink > 3) krakenOff(G); }
+    else krakenG.position.y = Math.min(waterY - 2 + Math.sin(t) * 0.4, krakenG.position.y + dt * 6);
+    if (krakenG) { krakenG.rotation.y = Math.atan2(S.pos.x - krakenG.position.x, S.pos.z - krakenG.position.z) + Math.PI; tentacles.forEach((tt) => tentacleGeo(tt, tt.i, t, tt.i === 0 && u.sink == null)); }
+  }
+  if (!S.reset && krakenG && !rune && krakenG.userData.sink == null && S.state === 'play') { krakenOff(G); lvl.lift = null; }
+  if (S.state === 'play' && S.pos.y < -dep - 2) { S.pos.set(0, 1.2, R + 6); S.vel.set(0, 0, 0); }
+  if (S.left > 0 && S.left < S.total * 0.00002) { S.left = 0; setWater(); }
+  if (!tick.n || t - tick.n > 0.15) { tick.n = t; drawHud(G); }
+}
+const keys = {}; addEventListener('keydown', (e) => (keys[e.code] = true)); addEventListener('keyup', (e) => (keys[e.code] = false));
+
+/* ---------- HUD + trader ---------- */
+function drawHud(G) {
+  const pill = document.querySelector('#blBox .pill'); if (!pill) return; const f = Math.min(1, lvl.bladder / cap());
+  document.querySelector('#blBox .bar i').style.width = `${f * 100}%`; document.querySelector('#blBox .bv').textContent = `${Math.floor(f * 100)}%`;
+  pill.classList.toggle('full', f >= 0.999); document.querySelector('#blBox .cc').textContent = run.coins.toLocaleString('en-US');
+  G.setExtra(S.shields ? `<span style="color:#5fd0ff">SAVES: ${S.shields}</span>` : '');
+}
+let shopOpen = false;
+function openShop(G) { shopOpen = true; drawShop(); document.getElementById('tshop').style.display = 'grid'; S.noPauseOnUnlock = true; if (document.pointerLockElement) document.exitPointerLock(); if (S.state === 'paused') { S.state = 'play'; G.show(''); } }
+function closeShop(G) { shopOpen = false; document.getElementById('tshop').style.display = 'none'; G.resume(); }
+function drawShop() {
+  document.querySelector('#tshop .cn').textContent = `🪙 ${run.coins.toLocaleString('en-US')}`;
+  const st = straws().filter((s) => s.on).map((s) => { const owned = run.owned.has(s.i), inHand = run.tier === s.i; const b = inHand ? '<button class="in">IN HAND</button>' : owned ? `<button class="eq" data-k="s${s.i}">EQUIP</button>` : `<button data-k="s${s.i}" ${run.coins < s.price ? 'disabled' : ''}>BUY 🪙 ${s.price.toLocaleString('en-US')}</button>`; return `<div class="it"><div class="nm">${s.name.toUpperCase()}</div><div class="d">Reach ${REACH[s.i]} m · ${(SK[s.i] / SK[0]).toFixed(1)}x sips</div>${b}</div>`; });
+  const p = BLADDER_UP[run.bl]; st.push(`<div class="it"><div class="nm">BIGGER BLADDER</div><div class="d">+50% bladder for every level (now ${Math.round(cap()).toLocaleString('en-US')} L)</div>${p == null ? '<button class="in">MAXED</button>' : `<button data-k="b" ${run.coins < p ? 'disabled' : ''}>LEVEL ${run.bl + 1} · 🪙 ${p.toLocaleString('en-US')}</button>`}</div>`);
+  document.querySelector('#tshop .grid').innerHTML = st.join('');
+}
+function buy(G, k) {
+  if (k === 'b') { const p = BLADDER_UP[run.bl]; if (p == null || run.coins < p) return; run.coins -= p; run.bl++; G.msg('Bigger bladder!', 'y'); }
+  else { const i = +k.slice(1), s = straws()[i]; if (!run.owned.has(i)) { if (run.coins < s.price) return; run.coins -= s.price; run.owned.add(i); G.msg(`${s.name} bought!`, 'y'); } run.tier = i; lvl.bonus = 0; equipStraw(G); }
+  drawShop(); drawHud(G);
+}
+window.__dw = { lvl, run, setWater };
+game.start();
+</script>
+</body></html>
