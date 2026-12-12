@@ -57,7 +57,7 @@ const game = createGame({
   shop: (G) => openShop(G),
   init(G) {
     world = new THREE.Group(); G.scene.add(world);
-    dirtMask = new THREE.TextureLoader().load('models/tex/dirtmask.png'); dirtMask.wrapS = dirtMask.wrapT = THREE.RepeatWrapping;
+    dirtMask = new THREE.TextureLoader().load('models/tex/dirtmask2.jpg'); dirtMask.wrapS = dirtMask.wrapT = THREE.RepeatWrapping;
     glassMat = new THREE.MeshStandardMaterial({ color: 0x86b8d8, metalness: 0.9, roughness: 0.07, envMapIntensity: 1.3 });
     toolGroup = new THREE.Group(); G.toolHolder.add(toolGroup);
     // cradle (Blender model) + its two cables
@@ -135,10 +135,12 @@ const DIRT_FS = `uniform sampler2D uCells; uniform sampler2D uMask; uniform vec2
   float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
   void main(){
     vec4 c = texture2D(uCells, vUv);
-    vec2 wuv = vUv * uWin; float m = texture2D(uMask, wuv * vec2(1.0, 0.85)).r; float m2 = texture2D(uMask, wuv * 2.3 + 0.37).r;
+    vec2 wuv = vUv * uWin; float m = texture2D(uMask, wuv * vec2(0.3, 0.26)).r; float m2 = texture2D(uMask, wuv * 0.9 + 0.37).r;
     vec3 col = vec3(0.0); float a = 0.0;
     // grime: grey-brown film with rain streaks
-    float ad = clamp(c.r * (0.45 + 0.55 * m), 0.0, 1.0) * 0.92; vec3 cd = mix(vec3(0.46,0.42,0.36), vec3(0.27,0.24,0.2), m2);
+    // grime like the recordings: a light dusty film with darker brown blotches
+    float blot = smoothstep(0.56, 0.74, m), rim = smoothstep(0.5, 0.58, m) - smoothstep(0.62, 0.74, m);
+    float ad = clamp(c.r * (0.32 + 0.45 * blot + 0.12 * rim), 0.0, 1.0); vec3 cd = mix(vec3(0.74,0.71,0.64), mix(vec3(0.55,0.45,0.32), vec3(0.42,0.33,0.22), m2), blot);
     col = cd; a = ad;
     // soap foam: white and bubbly
     float af = clamp(c.g * (0.6 + 0.4 * step(0.45, m2)), 0.0, 1.0); col = mix(col, vec3(0.97), af); a = max(a, af);
