@@ -62,6 +62,9 @@
       if (msg.type === 'jar-add') emit('jar-add', msg);
       if (msg.type === 'snapshot' && msg.config) applyConfig(msg.config.links);
       if (msg.type === 'config') applyConfig(msg.links);
+      if (msg.type === 'snapshot' && msg.config && msg.config.games) emit('gamecfg', msg.config.games);
+      if (msg.type === 'gamecfg') emit('gamecfg', msg.games || {});
+      if (msg.type === 'gametest') emit('gametest', msg);
       if (msg.type === 'jar-reset') emit('jar-reset', msg);
       if (msg.type === 'stats') emit('stats', msg.stats);
       if (msg.type === 'leaderboard') emit('leaderboard', msg.leaderboard);

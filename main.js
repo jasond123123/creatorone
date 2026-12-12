@@ -31,7 +31,7 @@ let overlay = { ok: false };
 const session = new TikTokSession();
 session.giftLookup = (name, coins) => gifts.find(name, coins);
 
-const defaultSettings = { hideIdentity: false, tiktokUsername: '', eulerApiKey: '', autoConnect: false, resetTopsOnNewStream: true, overlayPrefs: {}, overlayLinks: {}, gamePrefs: {}, soundAlerts: null, libraryView: 'grid', librarySort: 'name' };
+const defaultSettings = { hideIdentity: false, tiktokUsername: '', eulerApiKey: '', autoConnect: false, resetTopsOnNewStream: true, overlayPrefs: {}, overlayLinks: {}, gamePrefs: {}, gameConfigs: {}, soundAlerts: null, libraryView: 'grid', librarySort: 'name' };
 const getSettings = () => ({ ...defaultSettings, ...store.readJson('settings.json', {}) });
 
 function send(channel, payload) {
@@ -89,7 +89,7 @@ app.whenReady().then(async () => {
   gifts.init();
   monthly.attach(session, (m) => send('goals:update', m));
   history.attach(session, (h) => send('history:update', h));
-  overlay = await overlayServer.start({ port: OVERLAY_PORT, session, getGifts: () => gifts.get(), getExtra: () => ({ jar: jar.snapshot(), config: { links: getSettings().overlayLinks || {} } }) });
+  overlay = await overlayServer.start({ port: OVERLAY_PORT, session, getGifts: () => gifts.get(), getExtra: () => ({ jar: jar.snapshot(), config: { links: getSettings().overlayLinks || {}, games: getSettings().gameConfigs || {} } }) });
   jar.attach(session, (msg) => { overlay.broadcast?.(msg); send('jar:update', { total: msg.total, top: msg.top }); });
   createWindow();
   updater.init((st) => send('update:status', st));
@@ -128,8 +128,9 @@ ipcMain.handle('game:open', (_e, { id, title, query }) => {
   const url = `http://127.0.0.1:${OVERLAY_PORT}/overlay/games/${id}?${new URLSearchParams(query || {}).toString()}`;
   let gw = gameWindows.get(id);
   if (gw && !gw.isDestroyed()) { gw.loadURL(url); gw.show(); gw.focus(); return true; }
+  const wmode = ((getSettings().gameConfigs || {})[id] || {}).settings?.window || 'fullscreen';
   gw = new BrowserWindow({
-    width: 1280, height: 720, minWidth: 640, minHeight: 360, fullscreen: true,
+    width: 1280, height: 720, minWidth: 640, minHeight: 360, fullscreen: wmode === 'fullscreen', frame: wmode !== 'borderless',
     title: `CreatorOne - ${title || id}`, backgroundColor: '#6fcfff', autoHideMenuBar: true,
     icon: path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'game-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
@@ -144,6 +145,10 @@ ipcMain.handle('game:open', (_e, { id, title, query }) => {
   return true;
 });
 
+// Test an event in an open game, and tell the app which games are running.
+ipcMain.handle('game:test', (_e, id, evt) => { overlay.broadcast?.({ type: 'gametest', game: id, ...evt }); return gameWindows.has(id); });
+ipcMain.handle('game:running', () => [...gameWindows.keys()].filter((k) => !gameWindows.get(k).isDestroyed()));
+ipcMain.handle('game:close', (_e, id) => { const w = gameWindows.get(id); if (w && !w.isDestroyed()) w.close(); return true; });
 ipcMain.on('gamewin:fullscreen', (e) => { const w = BrowserWindow.fromWebContents(e.sender); if (w) w.setFullScreen(!w.isFullScreen()); });
 ipcMain.on('gamewin:close', (e) => { const w = BrowserWindow.fromWebContents(e.sender); if (w && w !== win) w.close(); });
 
@@ -310,6 +315,7 @@ ipcMain.handle('settings:set', (_e, patch) => {
   store.writeJson('settings.json', next);
   // Overlays already added in TikTok LIVE Studio / OBS pick up new settings straight away.
   if (patch && 'overlayLinks' in patch) overlay.broadcast?.({ type: 'config', links: next.overlayLinks });
+  if (patch && 'gameConfigs' in patch) overlay.broadcast?.({ type: 'gamecfg', games: next.gameConfigs || {} });
   return next;
 });
 
