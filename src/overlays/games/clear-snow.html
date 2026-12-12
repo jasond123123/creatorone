@@ -5,7 +5,7 @@
 <script src="../overlay.js"></script>
 <script src="ps-data.js"></script>
 <script type="module">
-import { createGame, THREE, canvasTex, mat, box, rand, smoothNoise } from './psgame.js';
+import { createGame, THREE, canvasTex, mat, box, rand, smoothNoise, loadModel, loadMap } from './psgame.js';
 
 const LEVELS = [
   { name: 'Flurry Street', tool: 'Flurry Snow Pusher', amount: 1e6, house: 'clap', trees: 'pine', sky: ['#a9c8e8', '#eef5fb'], fall: 300, depth: 0.32 },
@@ -151,7 +151,12 @@ function sky(G, lv) {
   G.scene.background = t; G.scene.fog = new THREE.FogExp2(new THREE.Color(bot), LEVELS[lv].fog || 0.006);
 }
 function buildStreet(G, lv) {
-  const L = LEVELS[lv]; worldGroup.clear(); sky(G, lv);
+  worldGroup.clear(); sky(G, lv); applyNight(G);
+  // the street, houses, cars, trees and mountains are a Blender map; the built-in street is only a fallback
+  loadMap('map_snow_' + (lv + 1)).then((m) => { if (game.S.level !== lv) return; if (m) worldGroup.add(m); else buildStreetOld(G, lv); });
+}
+function buildStreetOld(G, lv) {
+  const L = LEVELS[lv];
   const road = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W, LEN + 60), mat(0xffffff, { x: { map: roadTex } })); road.rotation.x = -Math.PI / 2; road.receiveShadow = true; worldGroup.add(road);
   for (const s of [-1, 1]) {
     const walk = box(WALK, 0.12, LEN + 60, mat(0xb8b9bc), s * (ROAD_W / 2 + WALK / 2), 0.0, 0); worldGroup.add(walk);
@@ -232,6 +237,7 @@ function buildTool(lv) {
   else { const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.22, 10), mat(0x1a1a1a)); knob.position.copy(hand); toolGroup.add(knob); }
   toolGroup.position.set(0.05, -0.55, -1.5); toolGroup.rotation.set(-0.18, 0.05, 0);
   toolBlade = blade;
+  loadModel('pusher_' + (lv + 1)).then((m) => { if (!m || game.S.level !== lv) return; toolGroup.clear(); m.traverse((o) => { if (o.isMesh) o.castShadow = false; }); toolGroup.add(m); });
 }
 function rod(a, b, r, m) { const d = b.clone().sub(a), c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 10), m); c.position.copy(a).addScaledVector(d, 0.5); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); return c; }
 function applyNight(G) {
