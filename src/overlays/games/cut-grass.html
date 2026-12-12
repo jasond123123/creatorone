@@ -169,6 +169,7 @@ function sky(G, lv) {
 function buildYard(G, lv) {
   const L = LEVELS[lv]; size = L.size; cell = size / N; worldGroup.clear(); sky(G, lv);
   // the whole yard, houses and neighbourhood are a Blender map; the old built-in yard is only a fallback
+  const base = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), mat(0x4f8f2e, { r: 1 })); base.rotation.x = -Math.PI / 2; base.position.y = -0.02; worldGroup.add(base);   // green until the map arrives
   const want = lv; loadMap('map_grass_' + (lv + 1)).then((m) => { if (game.S.level !== want) return; if (m) worldGroup.add(m); else buildYardOld(G, lv); });
 }
 function buildYardOld(G, lv) {
