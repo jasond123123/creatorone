@@ -1,0 +1,34 @@
+# Builds the downloadable 3D packs for the LIVE games (installed from inside CreatorOne)
+# and publishes them on the "game-packs" pre-release, so app updates are not affected.
+name: Publish game packs
+
+on:
+  push:
+    branches: [main, master]
+    paths: ['src/overlays/games/models/**', 'src/overlays/games/*.html', 'tools/build-packs.js', '.github/workflows/packs.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: game-packs
+  cancel-in-progress: false
+
+jobs:
+  packs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build packs
+        run: node tools/build-packs.js dist-packs
+      - name: Upload to the game-packs release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view game-packs >/dev/null 2>&1 || gh release create game-packs --prerelease --title "Game packs" --notes "3D content for the CreatorOne LIVE games. Installed from inside the app."
+          gh release upload game-packs dist-packs/*.c1pack --clobber
+          gh release upload game-packs dist-packs/packs.json --clobber

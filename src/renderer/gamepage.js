@@ -3,7 +3,38 @@
 (function () {
   const GAMES = window.PSGAMES || [];
   const TRIG = Object.fromEntries(window.PSTRIGGERS || []);
-  const READY = {}; // games that can be played: set true when finished
+  // install state of each game's 3D pack (downloaded separately, like PlayShift's Install button)
+  let packs = {}, packsDev = false, prog = {};
+  const mb = (b) => `${Math.max(1, Math.round((b || 0) / 1048576))} MB`;
+  const pk = (id) => packs[id] || {};
+  const canPlay = (id) => packsDev || pk(id).installed;
+  async function refreshPacks() { try { const s = await c1.games.status(); packs = s.packs || {}; packsDev = !!s.dev; } catch {} redrawButtons(); }
+  c1.games.onProgress((p) => { prog[p.id] = p.done ? null : p; redrawButtons(); });
+  function badge(id) { const p = pk(id); return canPlay(id) ? (p.update ? ['Update ready', 'new'] : ['Installed', 'new']) : p.available ? ['Beta · not installed', ''] : ['Coming soon', '']; }
+  function actionBtn(id, cls = 'btn-sm') {
+    const p = pk(id), g = prog[id];
+    if (g) return `<button class="btn btn-primary ${cls} gp-inst busy" disabled><span class="gp-ibar"><i style="width:${g.total ? Math.round(g.got / g.total * 100) : 0}%"></i></span>Installing ${g.total ? Math.round(g.got / g.total * 100) : 0}%</button>`;
+    if (canPlay(id) && p.update) return `<button class="btn btn-primary ${cls}" data-ginstall="${id}">${ic('download', 14)}Update · ${mb(p.size)}</button>`;
+    if (canPlay(id)) return `<button class="btn btn-primary ${cls}" data-gplay2 data-gp-play>${ic("play", 13)}Play</button>`;
+    if (p.available) return `<button class="btn btn-primary ${cls}" data-ginstall="${id}">${ic('download', 14)}Install · ${mb(p.size)}</button>`;
+    return `<button class="btn btn-primary ${cls}" disabled>${ic('play', 13)}Play</button>`;
+  }
+  function redrawButtons() {
+    document.querySelectorAll('[data-gact]').forEach((el) => { el.innerHTML = actionBtn(el.dataset.gact, el.dataset.cls || 'btn-sm'); });
+    document.querySelectorAll('[data-gbadge]').forEach((el) => { const [t, c] = badge(el.dataset.gbadge); el.textContent = t; el.className = `lg-soon ${c}`; });
+    document.querySelectorAll('[data-gsub]').forEach((el) => { const [t] = badge(el.dataset.gsub); el.textContent = t; });
+    document.querySelectorAll('[data-guninst]').forEach((el) => { el.style.display = pk(el.dataset.guninst).installed && !prog[el.dataset.guninst] ? '' : 'none'; });
+  }
+  async function installGame(id) {
+    const g = GAMES.find((x) => x.id === id); prog[id] = { id, got: 0, total: pk(id).size || 0 }; redrawButtons();
+    const r = await c1.games.install(id); prog[id] = null;
+    if (r && r.ok) toast(`${g.name} installed`); else toast(`Couldn't install ${g.name}: ${(r && r.error) || 'unknown error'}`);
+    refreshPacks();
+  }
+  window.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ginstall]'); if (b) { e.stopImmediatePropagation(); e.preventDefault(); installGame(b.dataset.ginstall); return; }
+    const u = e.target.closest('[data-guninst]'); if (u) { e.stopImmediatePropagation(); e.preventDefault(); const id = u.dataset.guninst; c1.games.uninstall(id).then(() => { toast('Uninstalled'); refreshPacks(); }); }
+  }, true);
   const SVG = {
     minus: '<path d="M5 12h14"/>', plus: '<path d="M12 5v14M5 12h14"/>', up: '<path d="M7 14l5-5 5 5"/>', down: '<path d="M7 10l5 5 5-5"/>',
     zap: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>', shield: '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
@@ -47,13 +78,14 @@
   window.renderLiveGames = function () {
     $('#live-games-count').textContent = GAMES.length;
     $('#lg-grid').innerHTML = GAMES.map((g) => `
-      <div class="lg-card ${READY[g.id] ? 'ready' : ''}" data-gpage="${g.id}" style="--c1:${g.c1};--c2:${g.c2}">
+      <div class="lg-card ${canPlay(g.id) ? 'ready' : ''}" data-gpage="${g.id}" style="--c1:${g.c1};--c2:${g.c2}">
         <div class="lg-art"><span class="lg-emoji">${g.emoji}</span>
-          <span class="lg-soon ${READY[g.id] ? 'new' : ''}">${READY[g.id] ? 'Ready to play' : 'Coming soon'}</span></div>
+          <span data-gbadge="${g.id}" class="lg-soon ${badge(g.id)[1]}">${badge(g.id)[0]}</span></div>
         <div class="lg-body"><h3>${esc(g.name)}</h3><p class="muted">${esc(g.desc)}</p>
-          <div class="lg-actions"><button class="btn btn-primary btn-sm" data-gplay2 ${READY[g.id] ? '' : 'disabled'}>${icon('play')}Play</button>
+          <div class="lg-actions"><span data-gact="${g.id}">${actionBtn(g.id)}</span>
           <button class="btn btn-ghost btn-sm">${ic('sliders', 14)}Gifts & settings</button></div></div>
       </div>`).join('');
+    if (!renderLiveGames.loaded) { renderLiveGames.loaded = 1; refreshPacks(); }
   };
   $('#lg-grid').addEventListener('click', (e) => {
     const card = e.target.closest('[data-gpage]');
@@ -70,9 +102,10 @@
   $('#live-games-tab').after(host);
   async function playGame(id) {
     const g = GAMES.find((x) => x.id === id);
-    if (!READY[id]) return toast(`${g.name} is coming soon`);
+    if (!canPlay(id)) { if (pk(id).available) return installGame(id); return toast(`${g.name} is coming soon`); }
     const cfg = cfgOf(id); cfg.lastPlayed = Date.now(); saveCfg(id, cfg);
-    await c1.game.open({ id, title: g.name, query: { k: 'game-' + id } });
+    const r = await c1.game.open({ id, title: g.name, query: { k: 'game-' + id } });
+    if (r && r.error === 'not-installed') { toast(`Install ${g.name} first`); return refreshPacks(); }
     pollRunning();
   }
   async function pollRunning() {
@@ -98,8 +131,8 @@
       <button class="btn btn-ghost btn-sm gp-back" data-gp-back>${ic('chevL', 14)}Library</button>
       <div class="gp-hero">
         <div class="gp-art"><span>${g.emoji}</span><b>${esc(g.name)}</b></div>
-        <div class="gp-title"><h1>${esc(g.name)}</h1><div class="muted gp-sub">${icon('gamepad')}LIVE game · ${READY[g.id] ? '<span class="ok">Ready</span>' : 'Coming soon'}</div></div>
-        <div class="gp-acts"><button class="btn btn-primary gp-play" data-gp-play ${READY[g.id] ? '' : 'disabled'}>Play ${ic('play', 13)}</button></div>
+        <div class="gp-title"><h1>${esc(g.name)}</h1><div class="muted gp-sub">${icon('gamepad')}LIVE game · <span class="ok" data-gsub="${g.id}">${badge(g.id)[0]}</span></div></div>
+        <div class="gp-acts"><button class="btn btn-ghost btn-sm" data-guninst="${g.id}" style="display:${pk(g.id).installed ? '' : 'none'}">${ic('trash', 14)}Uninstall</button><span data-gact="${g.id}" data-cls="gp-play">${actionBtn(g.id, 'gp-play')}</span></div>
       </div>
       <div class="gp-tabs">${tabs.map(([k, i, n]) => `<button class="${tab === k ? 'on' : ''}" data-gp-tab="${k}">${i === 'gamepad' ? icon('gamepad') : ic(i, 15)}${n}</button>`).join('')}<span id="gp-saved" class="gp-saved">${ic('check', 13)}Saved</span></div>
       <div class="gp-body">${({ overview: renderOverview, events: renderEvents, customize: renderCustomize, wheel: renderWheel, settings: renderSettings })[tab](g, cfg)}</div>`;

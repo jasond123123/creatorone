@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('c1', {
   update: { get: invoke('update:get'), check: invoke('update:check'), install: invoke('update:install'), onStatus: listen('update:status') },
   goals: { get: invoke('goals:get'), set: invoke('goals:set'), onUpdate: listen('goals:update') },
   history: { get: invoke('history:get'), remove: invoke('history:remove'), onUpdate: listen('history:update') },
+  games: { status: invoke('games:status'), install: invoke('games:install'), uninstall: invoke('games:uninstall'), onProgress: listen('games:progress') },
   game: { open: invoke('game:open'), test: invoke('game:test'), running: invoke('game:running'), close: invoke('game:close') },
   jar: { get: invoke('jar:get'), reset: invoke('jar:reset'), onUpdate: listen('jar:update') },
   report: { send: invoke('report:send') },

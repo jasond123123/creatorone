@@ -13,6 +13,7 @@ const updater = require('./src/main/updater');
 const monthly = require('./src/main/monthly');
 const history = require('./src/main/history');
 const jar = require('./src/main/jar');
+const gamePacks = require('./src/main/gamePacks');
 
 // config.json is read from inside the app, then overridden by a config.json placed next to the .exe (if any).
 const CONFIG = (() => {
@@ -89,7 +90,7 @@ app.whenReady().then(async () => {
   gifts.init();
   monthly.attach(session, (m) => send('goals:update', m));
   history.attach(session, (h) => send('history:update', h));
-  overlay = await overlayServer.start({ port: OVERLAY_PORT, session, getGifts: () => gifts.get(), getExtra: () => ({ jar: jar.snapshot(), config: { links: getSettings().overlayLinks || {}, games: getSettings().gameConfigs || {} } }) });
+  overlay = await overlayServer.start({ port: OVERLAY_PORT, session, findModel: gamePacks.findModel, getGifts: () => gifts.get(), getExtra: () => ({ jar: jar.snapshot(), config: { links: getSettings().overlayLinks || {}, games: getSettings().gameConfigs || {} } }) });
   jar.attach(session, (msg) => { overlay.broadcast?.(msg); send('jar:update', { total: msg.total, top: msg.top }); });
   createWindow();
   updater.init((st) => send('update:status', st));
@@ -123,8 +124,15 @@ ipcMain.handle('goals:set', (_e, g) => monthly.setGoals(g));
 
 /* ---------------- LIVE games (own window, add it in TikTok LIVE Studio with Window Capture) ---------------- */
 const gameWindows = new Map();
+ipcMain.handle('games:status', () => gamePacks.status());
+ipcMain.handle('games:install', async (e, id) => {
+  try { await gamePacks.install(id, (p) => { if (!e.sender.isDestroyed()) e.sender.send('games:progress', p); }); return { ok: true }; }
+  catch (err) { return { ok: false, error: err.message }; }
+});
+ipcMain.handle('games:uninstall', (_e, id) => { const w = gameWindows.get(id); if (w && !w.isDestroyed()) w.close(); return gamePacks.uninstall(id); });
 ipcMain.handle('game:open', (_e, { id, title, query }) => {
   if (!/^[a-z0-9-]+$/.test(id || '')) return false;
+  if (!gamePacks.isInstalled(id)) return { error: 'not-installed' };
   const url = `http://127.0.0.1:${OVERLAY_PORT}/overlay/games/${id}?${new URLSearchParams(query || {}).toString()}`;
   let gw = gameWindows.get(id);
   if (gw && !gw.isDestroyed()) { gw.loadURL(url); gw.show(); gw.focus(); return true; }

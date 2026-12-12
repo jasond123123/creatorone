@@ -32,7 +32,9 @@
       "config.json",
       "src/**/*",
       "assets/**/*",
-      "package.json"
+      "package.json",
+      "!src/overlays/games/models/**",
+      "!tools/**"
     ],
     "directories": {
       "output": "dist",

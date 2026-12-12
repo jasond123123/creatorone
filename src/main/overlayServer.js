@@ -7,7 +7,7 @@ const { WebSocketServer } = require('ws');
 const DIR = path.join(__dirname, '..', 'overlays');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg' };
 
-function start({ port, session, getExtra, getGifts }) {
+function start({ port, session, getExtra, getGifts, findModel }) {
   const server = http.createServer((req, res) => {
     // Hosted overlay pages (https://...github.io) read from this local server.
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -23,6 +23,13 @@ function start({ port, session, getExtra, getGifts }) {
     let p = url.pathname.replace(/^\/+/, '') || 'index.html';
     if (p.startsWith('overlay/')) p = p.slice(8);
     if (!path.extname(p)) p += '.html';
+    // installed game packs (3D models for the LIVE games)
+    if (p.startsWith('games/models/') && findModel) {
+      const f = findModel(decodeURIComponent(p.slice('games/models/'.length)));
+      if (!f) { res.writeHead(404); return res.end('Game not installed'); }
+      res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+      return fs.createReadStream(f).pipe(res);
+    }
     const full = path.normalize(path.join(DIR, p));
     if (!full.startsWith(DIR)) { res.writeHead(403); return res.end(); }
     fs.readFile(full, (err, data) => {

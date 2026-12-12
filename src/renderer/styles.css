@@ -1032,3 +1032,9 @@ input::placeholder { color: var(--faint); }
 .gp-wmain { background: radial-gradient(circle at 30% 50%, rgba(124,92,255,.12), transparent 60%); }
 .gp-wempty .gpi { color: #b59cff; }
 .gp-hic.sm { width: 36px; height: 36px; }
+
+/* game pack install button */
+.gp-inst.busy{position:relative;overflow:hidden;opacity:1!important;min-width:150px}
+.gp-inst .gp-ibar{position:absolute;inset:0;z-index:0;background:rgba(255,255,255,.12)}
+.gp-inst .gp-ibar i{display:block;height:100%;background:rgba(255,255,255,.28);transition:width .2s}
+.gp-inst.busy{isolation:isolate}
