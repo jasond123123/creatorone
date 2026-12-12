@@ -8,7 +8,13 @@
   const mb = (b) => `${Math.max(1, Math.round((b || 0) / 1048576))} MB`;
   const pk = (id) => packs[id] || {};
   const canPlay = (id) => packsDev || pk(id).installed;
-  async function refreshPacks() { try { const s = await c1.games.status(); packs = s.packs || {}; packsDev = !!s.dev; } catch {} redrawButtons(); }
+  // The LIVE games aren't out yet: everyone sees "Coming soon" and nothing can be installed or played.
+  // Set to true when the games are ready to release. (Running CreatorOne from the source code still shows them.)
+  const GAMES_RELEASED = false;
+  async function refreshPacks() {
+    try { const s = await c1.games.status(); packsDev = !!s.dev; packs = GAMES_RELEASED || packsDev ? s.packs || {} : {}; } catch {}
+    redrawButtons();
+  }
   c1.games.onProgress((p) => { prog[p.id] = p.done ? null : p; redrawButtons(); });
   function badge(id) { const p = pk(id); return canPlay(id) ? (p.update ? ['Update ready', 'new'] : ['Installed', 'new']) : p.available ? ['Beta · not installed', ''] : ['Coming soon', '']; }
   function actionBtn(id, cls = 'btn-sm') {
@@ -83,7 +89,7 @@
           <span data-gbadge="${g.id}" class="lg-soon ${badge(g.id)[1]}">${badge(g.id)[0]}</span></div>
         <div class="lg-body"><h3>${esc(g.name)}</h3><p class="muted">${esc(g.desc)}</p>
           <div class="lg-actions"><span data-gact="${g.id}">${actionBtn(g.id)}</span>
-          <button class="btn btn-ghost btn-sm">${ic('sliders', 14)}Gifts & settings</button></div></div>
+          <button class="btn btn-ghost btn-sm lg-set" title="Gifts & settings">${ic('sliders', 14)}<span>Gifts & settings</span></button></div></div>
       </div>`).join('');
     if (!renderLiveGames.loaded) { renderLiveGames.loaded = 1; refreshPacks(); }
   };
