@@ -4,11 +4,12 @@
 import * as THREE from './vendor/three.module.js';
 export { THREE };
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
+import * as SkeletonUtils from './vendor/utils/SkeletonUtils.js';
 const _gltf = new GLTFLoader(), _models = {};
 // Blender-made models live in ./models/<name>.glb. Returns a fresh clone each call (null if it fails to load).
 export function loadModel(name) {
   if (!_models[name]) _models[name] = _gltf.loadAsync(`models/${name}.glb`).then((g) => { g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g.scene; }).catch((e) => { console.warn('model', name, e && e.message); return null; });
-  return _models[name].then((s) => (s ? s.clone(true) : null));
+  return _models[name].then((s) => { if (!s) return null; let skinned = false; s.traverse((o) => { if (o.isSkinnedMesh) skinned = true; }); return skinned ? SkeletonUtils.clone(s) : s.clone(true); });
 }
 // Put a Blender model into an existing group, replacing the placeholder that is already there.
 // A Blender map: unique geometry plus empties tagged {asset} that get the shared asset_<name>.glb models.

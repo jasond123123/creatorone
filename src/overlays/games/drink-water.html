@@ -73,7 +73,7 @@ const DEF = {
   customMove(G, dt) {
     const S = G.S;
     if (lvl.carry) { lvl.carry.t += dt; const k = Math.min(1, lvl.carry.t / 1.8); S.pos.lerpVectors(lvl.carry.from, lvl.carry.to, k); S.pos.y += Math.sin(k * Math.PI) * 5; if (k >= 1) lvl.carry = null; return true; }
-    if (lvl.lift) { lvl.lift.t += dt; const k = Math.min(1, lvl.lift.t / 3); S.pos.lerpVectors(lvl.lift.from, lvl.lift.to, k * k * (3 - 2 * k)); S.pos.x += Math.sin(performance.now() / 400) * 0.3 * k; S.groundY = S.pos.y; return true; }
+    if (lvl.lift) { lvl.lift.t += dt; const k = Math.min(1, lvl.lift.t / 3); if (krakenG) { const wy = Math.atan2(S.pos.x - krakenG.position.x, S.pos.z - krakenG.position.z); S.yaw += Math.atan2(Math.sin(wy - S.yaw), Math.cos(wy - S.yaw)) * Math.min(1, dt * 2); S.pitch += (-0.25 - S.pitch) * Math.min(1, dt * 2); } S.pos.lerpVectors(lvl.lift.from, lvl.lift.to, k * k * (3 - 2 * k)); S.pos.x += Math.sin(performance.now() / 400) * 0.3 * k; S.groundY = S.pos.y; return true; }
     return false;
   },
   onKey(G, code) {
@@ -181,7 +181,8 @@ function chest(G) {
   let x, z, k = 0; do { const a = rand(0, 6.28), r = rand(3, 10); x = S.pos.x + Math.cos(a) * r; z = S.pos.z + Math.sin(a) * r; } while (groundH(x, z) < waterY && k++ < 20);
   g.position.set(x, groundH(x, z), z); g.userData.coins = Math.round(rand(150, 400) * (S.level + 1)); lvl.chests.push(g);
 }
-function plugFx(G) { if (whirl) G.scene.remove(whirl); whirl = new THREE.Group(); G.scene.add(whirl); const d = new THREE.Mesh(new THREE.RingGeometry(0.5, 1, 48, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })); d.rotation.x = -Math.PI / 2; whirl.add(d); loadModel('asset_plug').then((m) => { if (m && whirl) { m.position.y = -0.5; whirl.add(m); } }); }
+const whirlTex = canvasTex(256, 256, (x, w, h) => { const g = x.createRadialGradient(128, 128, 4, 128, 128, 128); g.addColorStop(0, 'rgba(5,20,40,1)'); g.addColorStop(0.55, 'rgba(15,60,100,.85)'); g.addColorStop(1, 'rgba(40,150,190,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(200,240,255,.35)'; x.lineWidth = 3; for (let k = 0; k < 6; k++) { x.beginPath(); for (let a = 0; a < 9; a += 0.05) { const r = 6 + a * 13; x.lineTo(128 + Math.cos(a + k * 1.05) * r, 128 + Math.sin(a + k * 1.05) * r); } x.stroke(); } });
+function plugFx(G, noPlug) { if (whirl) G.scene.remove(whirl); whirl = new THREE.Group(); G.scene.add(whirl); const d = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ map: whirlTex, transparent: true, depthWrite: false })); d.rotation.x = -Math.PI / 2; whirl.add(d); if (!noPlug) loadModel('asset_plug').then((m) => { if (m && whirl) { m.position.y = -0.08; m.scale.setScalar(1 / 6); whirl.add(m); } }); }
 function spongeFx(G, amt) { const g = new THREE.Group(); G.scene.add(g); loadModel('asset_sponge').then((m) => m && g.add(m)); g.position.set(rand(-R * 0.3, R * 0.3), 40, rand(-R * 0.3, R * 0.3)); lvl.sponge = { g, t: 0, amt, left: amt }; }
 function tsunamiFx(G, amt) {
   const g = new THREE.Mesh(new THREE.CylinderGeometry(R + 60, R + 60, 9, 64, 1, true, -0.9, 1.8), new THREE.MeshStandardMaterial({ color: 0x3fc6d8, transparent: true, opacity: 0.85, side: THREE.DoubleSide, roughness: 0.2 }));
@@ -189,14 +190,29 @@ function tsunamiFx(G, amt) {
 }
 function gullFx(G) { const g = new THREE.Group(); G.scene.add(g); loadModel('asset_seagull').then((m) => m && g.add(m)); lvl.gull = { g, t: 0, from: S.pos.clone().add(new THREE.Vector3(-30, 12, -20)) }; }
 function kraken(G) {
-  krakenOff(G); krakenG = new THREE.Group(); G.scene.add(krakenG); loadModel('asset_kraken').then((m) => { if (m && krakenG) { m.scale.setScalar(1.15 * ((+G.cust('krakenSize') || 115) / 115)); krakenG.add(m); } });
-  krakenG.position.set(0, waterY - 12, 0); krakenG.userData = { t: 0 };
-  const mat = new THREE.MeshStandardMaterial({ color: 0xbe2328, roughness: 0.45 });
-  tentacles = Array.from({ length: 7 }, (_, i) => { const m = new THREE.Mesh(new THREE.BufferGeometry(), mat); G.scene.add(m); return { m, i }; });
-  if (whirl) G.scene.remove(whirl); plugFx(G);
-  lvl.lift = { t: 0, from: S.pos.clone(), to: new THREE.Vector3(S.pos.x * 0.35, 14, S.pos.z * 0.35) };
+  krakenOff(G); krakenG = new THREE.Group(); G.scene.add(krakenG);
+  // the Kraken is a rigged Blender model: 8 tentacles x 12 bones, posed every frame
+  loadModel('kraken_rig').then((m) => { if (!m || !krakenG) return; m.scale.setScalar(1.6 * ((+G.cust('krakenSize') || 115) / 115)); krakenG.add(m); const bones = {}; m.traverse((o) => { if (o.isBone) bones[o.name] = o; if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } }); krakenG.userData.bones = bones; });
+  krakenG.position.set(0, waterY - 10, 0); krakenG.userData.t = 0;
+  if (whirl) G.scene.remove(whirl); plugFx(G, true);
+  const dir = new THREE.Vector3(S.pos.x, 0, S.pos.z).normalize();
+  lvl.lift = { t: 0, from: S.pos.clone(), to: new THREE.Vector3(dir.x * 8, 9, dir.z * 8) };
 }
-function krakenOff(G) { if (krakenG) G.scene.remove(krakenG); krakenG = null; tentacles.forEach((t) => G.scene.remove(t.m)); tentacles = []; if (rune) { G.scene.remove(rune); rune = null; } if (whirl && !lvl.drainFx) { G.scene.remove(whirl); whirl = null; } }
+function poseKraken(t, grab) {
+  const b = krakenG && krakenG.userData.bones; if (!b) return;
+  // which tentacle points at the player (tentacles sit at 22.5 + 45*i degrees around the body)
+  const local = Math.atan2(S.pos.x - krakenG.position.x, S.pos.z - krakenG.position.z) - krakenG.rotation.y;
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * Math.PI * 2 + Math.PI / 8; const ta = Math.atan2(Math.cos(a), -Math.sin(a)); let da = Math.atan2(Math.sin(ta - local), Math.cos(ta - local));
+    const grabber = grab && Math.abs(da) < Math.PI / 8 + 0.01;
+    for (let k = 0; k < 12; k++) {
+      const bone = b[`T${i}_${k}`]; if (!bone) continue;
+      if (grabber) { bone.rotation.set(k < 4 ? -0.05 : 0.32 + Math.sin(t * 3) * 0.04, 0, 0); }
+      else { bone.rotation.set(0.05 + 0.13 * Math.sin(t * 1.4 + i * 0.9 - k * 0.45), 0, 0.06 * Math.sin(t * 1.1 + i * 1.7 + k * 0.3)); }
+    }
+  }
+}
+function krakenOff(G) { if (krakenG) G.scene.remove(krakenG); krakenG = null; if (rune) { G.scene.remove(rune); rune = null; } if (whirl && !lvl.drainFx) { G.scene.remove(whirl); whirl = null; } }
 function divineChains(G) {
   rune = new THREE.Group(); G.scene.add(rune);
   const gold = new THREE.MeshBasicMaterial({ color: 0xffd24a });
@@ -214,22 +230,14 @@ function clearFx(G) {
   if (whirl) { G.scene.remove(whirl); whirl = null; } lvl.drainFx = null;
   if (lvl.sponge) { G.scene.remove(lvl.sponge.g); lvl.sponge = null; } if (lvl.wave) { G.scene.remove(lvl.wave.g); lvl.wave = null; } if (lvl.gull) { G.scene.remove(lvl.gull.g); lvl.gull = null; }
 }
-function tentacleGeo(t, i, time, grab) {
-  const base = krakenG.position.clone().add(new THREE.Vector3(Math.cos(i / 7 * 6.28) * 2.6, 1.5, Math.sin(i / 7 * 6.28) * 2.6)), pts = [];
-  const tip = grab ? S.pos.clone().add(new THREE.Vector3(0, 0.9, 0)) : base.clone().add(new THREE.Vector3(Math.cos(i / 7 * 6.28) * 9, 6 + Math.sin(time * 1.5 + i) * 3, Math.sin(i / 7 * 6.28) * 9));
-  for (let k = 0; k <= 10; k++) { const f = k / 10, p = base.clone().lerp(tip, f); p.y += Math.sin(f * Math.PI) * 5; p.x += Math.sin(time * 2 + i + f * 4) * 1.2 * f; p.z += Math.cos(time * 2 + i + f * 4) * 1.2 * f; pts.push(p); }
-  const curve = new THREE.CatmullRomCurve3(pts); t.m.geometry.dispose();
-  const g = new THREE.TubeGeometry(curve, 40, 0.9, 10, false), pa = g.attributes.position; // taper to the tip
-  for (let v = 0; v < pa.count; v++) { const seg = Math.floor(v / 11) / 40, c = curve.getPointAt(Math.min(1, seg)); const s = 1 - seg * 0.85; pa.setXYZ(v, c.x + (pa.getX(v) - c.x) * s, c.y + (pa.getY(v) - c.y) * s, c.z + (pa.getZ(v) - c.z) * s); }
-  g.computeVertexNormals(); t.m.geometry = g;
-}
-
 /* ---------- frame ---------- */
 function tick(G, dt, t) {
   if (!L) return;
   lagoon.material.uniforms.uT.value = t; sea.material.uniforms.uT.value = t;
   const storm = krakenG && !rune ? 1 : 0; const st = lagoon.material.uniforms.uStorm; st.value += (storm * 0.6 - st.value) * Math.min(1, dt * 2); sea.material.uniforms.uStorm.value = st.value;
   DEF.sunI = 2.2 - st.value * 2.4; DEF.hemiI = 1.1 - st.value * 0.9;
+  if (storm && !tick.storm) { tick.storm = 1; tick.sky = G.scene.background; G.scene.background = canvasTex(16, 256, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#2b3038'); g.addColorStop(0.6, '#5d6670'); g.addColorStop(1, '#7d8690'); x.fillStyle = g; x.fillRect(0, 0, w, h); }); G.scene.fog.color.set('#5d6670'); G.scene.fog.near = 60; G.scene.fog.far = 400; }
+  if (!storm && tick.storm) { tick.storm = 0; G.scene.background = tick.sky; G.scene.fog.color.set(0xcfefff); G.scene.fog.near = 150; G.scene.fog.far = 700; }
   if (G.fxOn('golden') !== !!toolGroup.userData.gold) equipStraw(G);
   toolGroup.visible = S.state !== 'menu' && !G.fxOn('theft');
   const working = S.working && S.state === 'play' && !shopOpen && !lvl.lift;
@@ -246,7 +254,7 @@ function tick(G, dt, t) {
   // treasure pick-up
   for (let i = lvl.chests.length - 1; i >= 0; i--) { const c = lvl.chests[i]; c.rotation.y += dt; if (Math.hypot(c.position.x - S.pos.x, c.position.z - S.pos.z) < 1.5) { run.coins += c.userData.coins; G.pop(`+${c.userData.coins} COINS`, '#ffd84d'); world.remove(c); lvl.chests.splice(i, 1); } }
   // plug whirlpool
-  if (whirl) { whirl.position.set(0, waterY + 0.05, 0); whirl.rotation.y -= dt * 3; whirl.scale.setScalar(4 + Math.sin(t * 2) * 0.3); }
+  if (whirl) { whirl.position.set(0, waterY + 0.05, 0); whirl.rotation.y -= dt * 3; whirl.scale.setScalar((krakenG ? 11 : 6) + Math.sin(t * 2) * 0.3); }
   if (lvl.drainFx && S.state === 'play') { const d = lvl.drainFx; d.t += dt; const take = Math.min(d.left, d.amt * dt / 6, S.left); d.left -= take; S.left -= take; G.addCleared(take); setWater(); if (d.t > 6.5) { lvl.drainFx = null; if (!krakenG && whirl) { G.scene.remove(whirl); whirl = null; } } }
   // mega sponge: drops in, swells, lifted away
   if (lvl.sponge) { const s = lvl.sponge; s.t += dt; if (s.t < 1.5) s.g.position.y = Math.max(waterY + 1, 40 - s.t * 30); else if (s.t < 6) { const take = Math.min(s.left, s.amt * dt / 4.5, S.left); s.left -= take; S.left -= take; G.addCleared(take); setWater(); s.g.position.y = waterY + 1; s.g.scale.setScalar(2 + (s.t - 1.5) * 0.6); } else { s.g.position.y += dt * 12; if (s.t > 9) { G.scene.remove(s.g); lvl.sponge = null; } } }
@@ -258,8 +266,8 @@ function tick(G, dt, t) {
   if (krakenG) {
     const u = krakenG.userData; u.t += dt;
     if (u.sink != null) { u.sink += dt; krakenG.position.y -= dt * 8; if (rune) { rune.rotation.y += dt; rune.position.y = Math.max(waterY + 8, 30 - u.sink * 10); } if (u.sink > 3) krakenOff(G); }
-    else krakenG.position.y = Math.min(waterY - 2 + Math.sin(t) * 0.4, krakenG.position.y + dt * 6);
-    if (krakenG) { krakenG.rotation.y = Math.atan2(S.pos.x - krakenG.position.x, S.pos.z - krakenG.position.z) + Math.PI; tentacles.forEach((tt) => tentacleGeo(tt, tt.i, t, tt.i === 0 && u.sink == null)); }
+    else krakenG.position.y = Math.min(waterY - 1.2 + Math.sin(t) * 0.4, krakenG.position.y + dt * 8);
+    if (krakenG) { const want = Math.atan2(S.pos.x - krakenG.position.x, S.pos.z - krakenG.position.z); krakenG.rotation.y += Math.atan2(Math.sin(want - krakenG.rotation.y), Math.cos(want - krakenG.rotation.y)) * Math.min(1, dt * 2); poseKraken(t, u.sink == null); }
   }
   if (!S.reset && krakenG && !rune && krakenG.userData.sink == null && S.state === 'play') { krakenOff(G); lvl.lift = null; }
   if (S.state === 'play' && S.pos.y < -dep - 2) { S.pos.set(0, 1.2, R + 6); S.vel.set(0, 0, 0); }
@@ -289,7 +297,7 @@ function buy(G, k) {
   else { const i = +k.slice(1), s = straws()[i]; if (!run.owned.has(i)) { if (run.coins < s.price) return; run.coins -= s.price; run.owned.add(i); G.msg(`${s.name} bought!`, 'y'); } run.tier = i; lvl.bonus = 0; equipStraw(G); }
   drawShop(); drawHud(G);
 }
-window.__dw = { lvl, run, setWater };
+window.__dw = { lvl, run, setWater, kr: () => krakenG };
 game.start();
 </script>
 </body></html>
