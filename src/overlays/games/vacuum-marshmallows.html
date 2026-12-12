@@ -1,0 +1,292 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Vacuum the Marshmallows</title>
+<link rel="stylesheet" href="../overlay.css">
+</head><body>
+<script src="../overlay.js"></script>
+<script src="ps-data.js"></script>
+<script type="module">
+import { createGame, THREE, mat, rand, smoothNoise, loadModel, loadMap } from './psgame.js';
+
+const LEVELS = [
+  { name: 'Storage Room', amount: 157500, W: 30, D: 22, tool: null },
+  { name: 'Packaging Department', amount: 300000, W: 36, D: 26 },
+  { name: 'Marshmallow Production', amount: 545000, W: 42, D: 30 },
+  { name: 'Frozen Cold Store', amount: 860000, W: 48, D: 32 },
+  { name: "Santa's Mega Factory", amount: 1240000, W: 60, D: 40 },
+];
+const VACS = [
+  { name: 'Cocoa Mini Vac', cap: 5400, r: 0.75, rate: 80, price: 0 },
+  { name: 'Peppermint Stick Vac', cap: 10800, r: 0.95, rate: 120, price: 3000 },
+  { name: 'Snowdrift Power Vac', cap: 19800, r: 1.15, rate: 180, price: 12000 },
+  { name: 'Sleigh Bell Turbo Vac', cap: 32400, r: 1.4, rate: 270, price: 40000 },
+  { name: 'North Pole Mega Vac', cap: 160000, r: 1.95, rate: 600, price: 120000 },
+];
+const UPG = { can: { name: 'Bigger canister', d: '+50% canister space per level', prices: [2000, 6000, 15000] }, suck: { name: 'Stronger suction', d: '+30% suction per level', prices: [2500, 7500, 18000] } };
+const MAXP = 18000, PIECES = [7000, 9000, 11000, 13000, 15000], PR = 0.065, CELL = 0.2;
+const COLS = [[1, 0.72, 0.8], [0.72, 1, 0.86], [1, 0.97, 0.88], [1, 0.92, 0.6], [1, 1, 1], [0.85, 0.8, 1]].map((c) => new THREE.Color(...c));
+let L, W = 30, D = 22, world, toolGroup, mesh, unitPer = 17.5, frac = 0;
+const P = { x: new Float32Array(MAXP), y: new Float32Array(MAXP), z: new Float32Array(MAXP), vy: new Float32Array(MAXP), st: new Uint8Array(MAXP), t: new Float32Array(MAXP), ry: new Float32Array(MAXP), rx: new Float32Array(MAXP) };
+// st: 0 dead, 1 resting, 2 falling, 3 being sucked in
+let alive = 0, hgrid, hw, hd;
+const run = { coins: 0, tier: 0, owned: new Set([0]), can: 0, suck: 0 };
+const lvl = { can: 0, canMul: 1, fullMsg: false };
+let creature = null, portal = null, spot = null, glow = null;
+const DEF = {
+  id: 'vacuum-marshmallows', name: 'Vacuum the Marshmallows', counter: 'Marshmallows', verb: 'VACUUM', eyeHeight: 1.62,
+  logoHtml: '<span style="color:#fff">VACUUM THE</span><br><span style="color:#ffc2da;font-size:84px">MARSHMALLOWS</span>',
+  winGhost: 'SPOTLESS!', winText: "Santa's whole factory is clean. Merry Christmas!",
+  css: `:root{--o:#6b0f2a;--accent:#ff8fb8;--panelBg:linear-gradient(180deg,#e2405e,#b3173a);--panelLine:#ffe0ea;--headBg:linear-gradient(#fff,#ffe0ea)}
+    #canBox{position:fixed;right:22px;top:20px;z-index:3;font-family:'Luckiest Guy',Sora;color:#fff;text-align:right}
+    #canBox .pill{display:flex;align-items:center;gap:10px;background:linear-gradient(#ff5a6e,#d01f3c);border:3px solid #ffe0ea;border-radius:99px;padding:6px 14px;box-shadow:0 6px 18px rgba(0,0,0,.35);font-size:18px}
+    #canBox .bar{width:170px;height:14px;border-radius:99px;background:rgba(0,0,0,.35);overflow:hidden}#canBox .bar i{display:block;height:100%;background:linear-gradient(90deg,#fff,#ffd1e3);transition:width .15s}
+    #canBox .pill.full{animation:pulse .6s infinite alternate}@keyframes pulse{to{filter:brightness(1.4)}}
+    #canBox .coins{display:inline-flex;align-items:center;gap:6px;margin-top:8px;background:linear-gradient(#ffd84d,#f0a812);border:3px solid #fff3c4;border-radius:99px;padding:4px 14px;font-size:18px;color:#5a3a00;text-shadow:none}
+    #near{position:fixed;left:50%;top:62%;transform:translateX(-50%);z-index:3;font:400 22px 'Luckiest Guy';color:#fff;background:rgba(180,20,50,.85);border:3px solid #ffe0ea;border-radius:14px;padding:6px 16px;display:none}
+    body.inmenu #canBox,body.inmenu #near{display:none}
+    #vshop{position:fixed;inset:0;z-index:12;display:none;place-items:center;background:rgba(0,0,0,.35);backdrop-filter:blur(6px)}
+    #vshop .box{width:min(880px,92vw);border-radius:24px;background:linear-gradient(180deg,#2f9e55,#1c7a3d);border:5px solid #fff;padding:22px 24px;box-shadow:0 20px 50px rgba(0,0,0,.5);font-family:'Luckiest Guy',Sora;color:#fff;position:relative;overflow:hidden}
+    #vshop .box::before{content:'';position:absolute;left:0;right:0;top:0;height:14px;background:repeating-linear-gradient(90deg,#e0303c 0 28px,#fff 28px 56px)}
+    #vshop .top{display:flex;align-items:center;gap:14px;margin-top:6px}#vshop h2{margin:0;font-size:40px;font-weight:400;flex:1}#vshop .cn{background:#0d3a1f;border-radius:12px;padding:6px 14px;font-size:22px;color:#ffe066}
+    #vshop .x{border:0;border-radius:12px;padding:8px 16px;font:400 20px 'Luckiest Guy';color:#fff;background:linear-gradient(#ff6a5c,#e0302c);cursor:pointer}
+    #vshop .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:14px;max-height:58vh;overflow:auto}
+    #vshop .it{background:rgba(0,40,15,.4);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}#vshop .it .nm{font-size:20px}#vshop .it .d{font:600 12px Sora;opacity:.9;min-height:30px}
+    #vshop .it button{margin-top:auto;border:0;border-radius:12px;padding:9px;font:400 18px 'Luckiest Guy';color:#fff;cursor:pointer;background:linear-gradient(#ff7aa2,#e0306a)}#vshop .it button.eq{background:linear-gradient(#45a8ff,#1e6fe0)}#vshop .it button.in,#vshop .it button:disabled{background:#4a5568;cursor:default;opacity:.85}
+    #vshop .foot{font:600 12px Sora;opacity:.85;margin-top:10px;text-align:center}`,
+  levels: LEVELS.map((l) => ({ ...l, title: true })), tornadoName: 'SUGAR STORM!', debrisColor: 0xffc2da, removeColor: '#ff9cc2',
+  resetBy: 'RESET BY', savedTitle: 'SAVED!', savedLine: 'The Christmas Nightmare is banished',
+  shop: (G) => openShop(G),
+  init(G) {
+    world = new THREE.Group(); G.scene.add(world);
+    toolGroup = new THREE.Group(); G.toolHolder.add(toolGroup);
+    // marshmallows: one Blender-modelled marshmallow, instanced thousands of times
+    mesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(PR, PR, 0.1, 12), new THREE.MeshStandardMaterial({ roughness: 0.85 }), MAXP);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
+    for (let i = 0; i < MAXP; i++) { mesh.setColorAt(i, COLS[i % COLS.length]); P.ry[i] = rand(0, 6.28); P.rx[i] = Math.random() < 0.6 ? 0 : Math.PI / 2; }
+    G.scene.add(mesh);
+    loadModel('asset_marsh').then((m) => { let g = null; m && m.traverse((o) => { if (o.isMesh && !g) g = o.geometry; }); if (g) mesh.geometry = g; });
+    const sp = new THREE.SpotLight(0xfff2d0, 0, 40, 0.35, 0.6); spot = sp; G.scene.add(sp, sp.target);
+    glow = new THREE.PointLight(0x33ff66, 0, 8); G.scene.add(glow);
+    document.body.insertAdjacentHTML('beforeend', `<div id="canBox" class="ol"><div class="pill"><span>CANISTER</span><div class="bar"><i></i></div><span class="cv">0 / 5,400</span></div><div class="coins">🪙 <b class="cc">0</b></div></div><div id="near">E · OPEN THE VAC SHOP</div>
+      <div id="vshop"><div class="box"><div class="top"><h2 class="ol">VAC SHOP</h2><div class="cn ol">🪙 0</div><button class="x">CLOSE</button></div><div style="font:600 13px Sora;opacity:.9;margin-top:4px">Spend the coins you earn at the silo on bigger, stronger vacuums.</div><div class="grid"></div><div class="foot">E, X or Esc: close · The game keeps running while the shop is open</div></div></div>`);
+    document.querySelector('#vshop .x').onclick = () => closeShop(G);
+    document.querySelector('#vshop .grid').onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) buy(G, b.dataset.k); };
+  },
+  onNewRun(G) { run.coins = 0; run.tier = 0; run.owned = new Set([0]); run.can = 0; run.suck = 0; },
+  buildLevel(G, i) {
+    L = LEVELS[i]; W = L.W; D = L.D; world.clear();
+    G.scene.background = new THREE.Color('#2a1a18'); G.scene.fog = new THREE.Fog(0x2a1a18, 40, 120);
+    loadMap('map_marsh_' + (i + 1)).then((m) => { if (m && game.S.level === i) world.add(m); });
+    lvl.can = 0; lvl.canMul = 1; lvl.fullMsg = false;
+    unitPer = G.S.total / PIECES[i]; frac = 0; layout(i, G.S.total);
+    equipVac(G); drawHud(G); endNightmare(G, true);
+    if (i === 0) setTimeout(() => G.msg('Buy vacuums and upgrades at the Vac Shop by the door (E)', 'y'), 1200);
+  },
+  spawn(G) { return { pos: new THREE.Vector3(0, 0, D / 2 - 4), yaw: 0, pitch: -0.45 }; },
+  menuCam(G) { G.S.pos.set(W / 2 - 4, 0.6, D / 2 - 2.5); G.S.yaw = 0.64; G.S.pitch = -0.22; },
+  bounds() { return [-W / 2 + 0.6, W / 2 - 0.6, -D / 2 + 0.6, D / 2 - 0.6]; },
+  hemiI: 1.25, sunI: 1.2,
+  lockWork: (G) => shopOpen,
+  onKey(G, code) {
+    if (code === 'KeyE' && G.S.state === 'play') { if (shopOpen) closeShop(G); else if (nearShop()) openShop(G); }
+    if ((code === 'KeyX' || code === 'Escape') && shopOpen) closeShop(G);
+  },
+  drawExtra: (G) => drawHud(G),
+  applyAmount(G, d) {
+    const S = G.S;
+    if (d < 0) { const take = Math.min(S.left, -d); S.left -= take; G.addCleared(take); syncPieces(G, true); return take; }
+    const add = Math.min(d, S.total - S.left); S.left += add; syncPieces(G, false); return add;
+  },
+  onResetStart(G, kind, user) { startNightmare(G); },
+  onResetEnd(G, saved) { if (saved) banish(G); else endNightmare(G, true); },
+  onLevelDone(G, i) { deliver(G, true); const bonus = Math.round(G.S.total * 0.03); run.coins += bonus; G.msg(`Factory clean! +${bonus.toLocaleString('en-US')} coins`, 'y'); drawHud(G); },
+  events: {
+    turbo: (G, n, o, u) => { const cur = Math.max(0, (G.S.fx.turbo || 0) - performance.now() / 1000); const add = Math.min((o.per || 30) * n, (o.max || 180) - cur); if (add > 0) G.fxAdd('turbo', add); G.pop('TURBO SUCTION!', '#7dff8f', u && u.name.toUpperCase()); },
+    jam: (G, n, o, u) => { const cur = Math.max(0, (G.S.fx.jam || 0) - performance.now() / 1000); const add = Math.min((o.per || 10) * n, (o.max || 120) - cur); if (add > 0) G.fxAdd('jam', add); G.pop('VACUUM JAMMED!', '#ff5a5a', u && u.name.toUpperCase()); },
+    better: (G, n, o, u) => { run.tier = Math.min(VACS.length - 1, run.tier + n); run.owned.add(run.tier); equipVac(G); G.pop('UPGRADE!', '#ff8fb8', u && u.name.toUpperCase()); G.msg(`${VACS[run.tier].name} equipped`, 'y'); },
+    worse: (G, n, o, u) => { run.tier = Math.max(0, run.tier - n); equipVac(G); G.pop('DOWNGRADE!', '#ff5a5a', u && u.name.toUpperCase()); G.msg(`${VACS[run.tier].name} equipped`, 'r'); },
+    emptycan: (G, n, o, u) => { deliver(G, true); G.pop('CANISTER EMPTIED!', '#7dff8f', u && u.name.toUpperCase()); },
+    biggercan: (G, n, o, u) => { lvl.canMul = Math.min(3, lvl.canMul * Math.pow(1.5, n)); lvl.fullMsg = false; G.pop('BIGGER CANISTER!', '#7dff8f', u && u.name.toUpperCase()); drawHud(G); },
+    smallercan: (G, n, o, u) => { lvl.canMul = Math.max(0.5, lvl.canMul * Math.pow(0.75, n)); lvl.can = Math.min(lvl.can, cap()); G.pop('SMALLER CANISTER!', '#ff5a5a', u && u.name.toUpperCase()); drawHud(G); },
+    stuff: (G, n, o, u) => { lvl.can = cap(); G.pop('CANISTER STUFFED!', '#ff5a5a', u && u.name.toUpperCase()); drawHud(G); },
+    levelup: (G, n, o, u) => { G.pop('LEVEL UP!', '#7dff8f', u && u.name.toUpperCase()); G.nextLevel(); },
+    leveldown: (G, n, o, u) => { G.pop('LEVEL DOWN!', '#ff5a5a', u && u.name.toUpperCase()); if (G.S.level > 0) { G.startLevel(G.S.level - 1); G.msg(`Back to ${LEVELS[G.S.level].name}`, 'r'); } },
+    avalanche: (G, n, o, u) => { avalanche(G, n); G.pop('AVALANCHE!', '#ff5a5a', u && u.name.toUpperCase()); },
+    refill: (G, n, o, u) => { G.S.left = G.S.total; layout(G.S.level); G.pop('FACTORY REFILLED!', '#ff5a5a', u && u.name.toUpperCase()); },
+  },
+  update(G, dt, t) { tick(G, dt, t); },
+};
+const game = createGame(DEF);
+const S = game.S;
+const cap = () => VACS[run.tier].cap * (1 + 0.5 * run.can) * lvl.canMul;
+const SILO = () => new THREE.Vector3(W / 2 - 3.5, 0, -D / 2 + 4), SHOP = () => new THREE.Vector3(-W / 2 + 4.5, 0, D / 2 - 2.6);
+const nearShop = () => Math.hypot(S.pos.x - SHOP().x, S.pos.z - SHOP().z) < 4.2;
+
+/* ---------- marshmallow pieces ---------- */
+const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), ZERO = new THREE.Vector3(0, 0, 0);
+function setM(i) {
+  if (!P.st[i]) { mesh.setMatrixAt(i, M4.compose(V.set(0, -50, 0), Q.identity(), ZERO)); return; }
+  E.set(P.rx[i], P.ry[i], 0); Q.setFromEuler(E); const s = P.st[i] === 3 ? Math.max(0.2, 1 - P.t[i] * 3) : 1;
+  mesh.setMatrixAt(i, M4.compose(V.set(P.x[i], P.y[i], P.z[i]), Q, SC.set(s, s, s)));
+}
+const SC = new THREE.Vector3();
+const blocked = (x, z) => Math.hypot(x - SILO().x, z - SILO().z) < 2.6 || (Math.abs(x - SHOP().x) < 2.6 && Math.abs(z - SHOP().z) < 2.2) || (Math.abs(x) < 2.4 && z > D / 2 - 3) || Math.abs(x) > W / 2 - 1.2 || Math.abs(z) > D / 2 - 1.2;
+function hIdx(x, z) { const ix = Math.floor((x + W / 2) / CELL), iz = Math.floor((z + D / 2) / CELL); return ix < 0 || iz < 0 || ix >= hw || iz >= hd ? -1 : iz * hw + ix; }
+function stackY(x, z) { const k = hIdx(x, z); return k < 0 ? 0.05 : 0.05 + hgrid[k] * 0.085; }
+function place(i, x, z) {
+  // settle into the lowest spot nearby so piles spread into mounds instead of towers
+  let bx = x, bz = z, bh = 1e9; for (let k = 0; k < 7; k++) { const tx = x + (k ? rand(-0.35, 0.35) * (1 + k * 0.15) : 0), tz = z + (k ? rand(-0.35, 0.35) * (1 + k * 0.15) : 0); const kk = hIdx(tx, tz), h = kk < 0 ? 1e9 : hgrid[kk]; if (h < bh) { bh = h; bx = tx; bz = tz; } }
+  x = bx; z = bz; const k = hIdx(x, z); P.x[i] = x; P.z[i] = z; P.y[i] = stackY(x, z); if (k >= 0) hgrid[k]++; P.st[i] = 1; }
+function unstack(i) { const k = hIdx(P.x[i], P.z[i]); if (k >= 0 && hgrid[k] > 0) hgrid[k]--; }
+function layout(lv, amount = S.left) {
+  hw = Math.ceil(W / CELL); hd = Math.ceil(D / CELL); hgrid = new Uint16Array(hw * hd);
+  P.st.fill(0); alive = 0;
+  const n = Math.min(MAXP, Math.ceil(amount / unitPer)), piles = 7 + lv * 3, centres = [];
+  for (let k = 0; k < piles; k++) { let x, z, g = 0; do { x = rand(-W / 2 + 3, W / 2 - 3); z = rand(-D / 2 + 3, D / 2 - 5); } while (blocked(x, z) && g++ < 50); centres.push([x, z, rand(1.2, 2.8)]); }
+  for (let i = 0; i < n; i++) {
+    let x, z, g = 0;
+    do {
+      if (Math.random() < 0.62) { const c = centres[i % centres.length], a = rand(0, 6.28), r = Math.abs(rand(-1, 1) * rand(0, 1)) * c[2] * 1.6; x = c[0] + Math.cos(a) * r; z = c[1] + Math.sin(a) * r; }
+      else { x = rand(-W / 2 + 1.5, W / 2 - 1.5); z = rand(-D / 2 + 1.5, D / 2 - 1.5); }
+    } while (blocked(x, z) && g++ < 30);
+    place(i, x + rand(-0.04, 0.04), z + rand(-0.04, 0.04)); alive++;
+  }
+  for (let i = 0; i < MAXP; i++) setM(i);
+  mesh.instanceMatrix.needsUpdate = true;
+}
+function freeSlot() { for (let i = 0; i < MAXP; i++) if (!P.st[i]) return i; return -1; }
+function dropPiece(x, z, h) { const i = freeSlot(); if (i < 0) return; P.x[i] = x; P.z[i] = z; P.y[i] = h; P.vy[i] = rand(-1, 0); P.st[i] = 2; alive++; }
+// keep the number of pieces in line with the counter
+function syncPieces(G, removing) {
+  const want = Math.min(MAXP, Math.ceil(S.left / unitPer - 1e-6));
+  if (alive > want) {
+    let k = alive - want;
+    for (let i = MAXP - 1; i >= 0 && k > 0; i--) if (P.st[i] === 1 && Math.random() < 0.5 + 0.5 * (k / alive)) { unstack(i); P.st[i] = 0; alive--; k--; setM(i); }
+    for (let i = 0; i < MAXP && k > 0; i++) if (P.st[i] === 1 || P.st[i] === 2) { if (P.st[i] === 1) unstack(i); P.st[i] = 0; alive--; k--; setM(i); }
+  } else if (alive < want) {
+    const k = want - alive;
+    for (let j = 0; j < k; j++) { let x, z, g = 0; do { const a = rand(0, 6.28), r = rand(1.5, 7); x = S.pos.x + Math.cos(a) * r; z = S.pos.z + Math.sin(a) * r; } while (blocked(x, z) && g++ < 20); dropPiece(x, z, 8 + rand(0, 3)); }
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+}
+function avalanche(G, n) {
+  const units = 800 * n, add = Math.min(units, S.total - S.left); S.left += add;
+  const pieces = Math.max(120, Math.ceil(add / unitPer)); const fx = -Math.sin(S.yaw), fz = -Math.cos(S.yaw);
+  for (let j = 0; j < pieces; j++) { const r = Math.sqrt(Math.random()) * 1.8; const a = rand(0, 6.28); dropPiece(S.pos.x + fx * 2.6 + Math.cos(a) * r, S.pos.z + fz * 2.6 + Math.sin(a) * r, 6 + rand(0, 6)); }
+  frac -= pieces * unitPer - add;   // visual extra pieces are worth nothing extra
+}
+
+/* ---------- vacuum ---------- */
+function equipVac(G) {
+  G.setTool(VACS[run.tier].name); const want = run.tier;
+  loadModel('vac_' + (want + 1)).then((m) => { if (!m || run.tier !== want) return; toolGroup.clear(); m.traverse((o) => { if (o.isMesh) o.castShadow = false; }); toolGroup.add(m); });
+  drawHud(G);
+}
+const ray = new THREE.Vector3(), cam = new THREE.Vector3(), nozzle = new THREE.Vector3();
+let suckBudget = 0;
+function suck(G, dt) {
+  if (G.fxOn('jam')) { if (!suck.jm || performance.now() - suck.jm > 3000) { suck.jm = performance.now(); G.msg('The vacuum is jammed!', 'r'); } return; }
+  if (lvl.can >= cap() - 1e-6) { if (!lvl.fullMsg) { lvl.fullMsg = true; G.big('CANISTER FULL!', '#ff5a7a', null, { line: 'EMPTY IT AT THE SILO' }, 3000); } return; }
+  const T = VACS[run.tier], mul = (G.fxOn('turbo') ? 2 : 1) * (1 + 0.3 * run.suck) * (G.fxOn('tiny') ? 0.5 : 1) * (G.fxOn('giant') ? 1.6 : 1);
+  G.camera.getWorldPosition(cam); G.camera.getWorldDirection(ray);
+  nozzle.copy(cam).addScaledVector(ray, 1.4); nozzle.y -= 0.55;
+  // suction centre: where you look on the floor (within reach), else just ahead
+  let cx, cz; if (ray.y < -0.15) { const t = (cam.y - 0.3) / -ray.y; const d = Math.min(t, 3.4 / Math.max(0.2, Math.hypot(ray.x, ray.z))); cx = cam.x + ray.x * d; cz = cam.z + ray.z * d; } else { cx = S.pos.x + ray.x * 2; cz = S.pos.z + ray.z * 2; }
+  const R = T.r * (G.fxOn('giant') ? 1.6 : 1) * (G.fxOn('tiny') ? 0.6 : 1), R2 = R * R;
+  suckBudget += T.rate * mul * dt; let room = Math.floor((cap() - lvl.can) / unitPer) + 1;
+  for (let i = 0; i < MAXP && suckBudget >= 1 && room > 0; i++) {
+    if (P.st[i] !== 1 || P.y[i] > 1.4) continue;
+    const dx = P.x[i] - cx, dz = P.z[i] - cz; if (dx * dx + dz * dz > R2) continue;
+    unstack(i); P.st[i] = 3; P.t[i] = 0; suckBudget--; room--;
+  }
+  suckBudget = Math.min(suckBudget, T.rate * mul * 0.2);
+}
+function deliver(G, all) {
+  if (lvl.can <= 0) return; const amt = lvl.can; lvl.can = 0; lvl.fullMsg = false;
+  const coins = Math.round(amt / 10); run.coins += coins; G.pop(`+${coins.toLocaleString('en-US')} COINS`, '#ffd84d'); drawHud(G);
+}
+
+/* ---------- Christmas Nightmare ---------- */
+function startNightmare(G) {
+  DEF.hemiI = 0.12; DEF.sunI = 0.05;
+  if (!creature) { creature = new THREE.Group(); G.scene.add(creature); loadModel('asset_creature').then((m) => m && creature && creature.add(m)); }
+  const a = rand(0, 6.28); creature.position.set(Math.max(-W / 2 + 2, Math.min(W / 2 - 2, S.pos.x + Math.cos(a) * 12)), 11, Math.max(-D / 2 + 2, Math.min(D / 2 - 2, S.pos.z + Math.sin(a) * 12))); creature.userData = { vy: 0, t: 0 }; creature.scale.setScalar(1);
+  spot.intensity = 400; glow.intensity = 30;
+  G.big('THE CHRISTMAS NIGHTMARE!', '#ff3b3b', null, { line: 'Send a Save before it reaches you!' }, 3500);
+}
+function banish(G) {
+  if (!creature) return endNightmare(G, false);
+  portal = new THREE.Group(); G.scene.add(portal);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.25, 16, 48), new THREE.MeshBasicMaterial({ color: 0xffd24a })); portal.add(ring);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(2.1, 40), new THREE.MeshBasicMaterial({ color: 0xfff2b0, transparent: true, opacity: 0.6, side: THREE.DoubleSide })); portal.add(disc);
+  portal.position.copy(creature.position).add(new THREE.Vector3(0, 2, -3)); portal.lookAt(S.pos.x, 2, S.pos.z);
+  loadModel('asset_chain_link').then((m) => { if (!m || !creature) return; for (let i = 0; i < 26; i++) { const l = m.clone(); const a = i / 26 * Math.PI * 6; l.position.set(Math.cos(a) * 0.7, 0.6 + i * 0.13, Math.sin(a) * 0.7); l.rotation.set(0, -a, Math.PI / 2); l.scale.setScalar(0.5); creature.add(l); } });
+  creature.userData.banish = 0;
+}
+function endNightmare(G, instant) {
+  DEF.hemiI = 1.25; DEF.sunI = 1.2; spot.intensity = 0; glow.intensity = 0;
+  if (creature) { G.scene.remove(creature); creature = null; } if (portal) { G.scene.remove(portal); portal = null; }
+}
+
+/* ---------- frame ---------- */
+function tick(G, dt, t) {
+  if (!L) return;
+  let dirty = false;
+  // tool sway, nozzle wobble while sucking
+  const working = S.working && S.state === 'play' && !shopOpen;
+  toolGroup.visible = S.state !== 'menu'; toolGroup.position.set(working ? Math.sin(t * 20) * 0.006 : 0, working ? Math.sin(t * 17) * 0.006 : 0, 0);
+  if (working && dt > 0) suck(G, dt);
+  // pieces: falling and being sucked into the nozzle
+  if (dt > 0) for (let i = 0; i < MAXP; i++) {
+    const st = P.st[i]; if (st < 2) continue;
+    if (st === 2) { P.vy[i] -= 20 * dt; P.y[i] += P.vy[i] * dt; P.ry[i] += dt * 3; const fy = stackY(P.x[i], P.z[i]); if (P.y[i] <= fy) { place(i, P.x[i], P.z[i]); } }
+    else { P.t[i] += dt; const k = Math.min(1, dt * 7); P.x[i] += (nozzle.x - P.x[i]) * k; P.y[i] += (nozzle.y - P.y[i]) * k; P.z[i] += (nozzle.z - P.z[i]) * k; P.rx[i] += dt * 9;
+      if (P.t[i] > 0.28) { P.st[i] = 0; alive--; const u = unitPer; S.left = Math.max(0, S.left - u); lvl.can = Math.min(cap(), lvl.can + u); G.addCleared(u); } }
+    setM(i); dirty = true;
+  }
+  if (dirty) mesh.instanceMatrix.needsUpdate = true;
+  if (S.left < unitPer * 0.5 && alive === 0) S.left = 0;
+  // the silo empties the canister when you walk up to it
+  if (S.state === 'play' && lvl.can > 0 && Math.hypot(S.pos.x - SILO().x, S.pos.z - SILO().z) < 3.4) deliver(G);
+  document.getElementById('near').style.display = S.state === 'play' && !shopOpen && nearShop() ? 'block' : 'none';
+  // nightmare
+  if (creature) {
+    const c = creature, u = c.userData; u.t += dt;
+    if (u.banish != null) { u.banish += dt; c.position.lerp(portal.position, Math.min(1, dt * 1.5)); c.scale.setScalar(Math.max(0.05, 1 - u.banish / 2.2)); portal.rotation.z += dt * 2; if (u.banish > 2.4) endNightmare(G); }
+    else {
+      if (c.position.y > 0) { u.vy -= 18 * dt; c.position.y = Math.max(0, c.position.y + u.vy * dt); }
+      else if (S.reset) { const left = Math.max(1, S.reset.t + 1), dx = S.pos.x - c.position.x, dz = S.pos.z - c.position.z, d = Math.hypot(dx, dz); const sp = Math.max(0.4, (d - 1.2) / left); if (d > 1.2) { c.position.x += dx / d * sp * dt; c.position.z += dz / d * sp * dt; } c.position.y = Math.abs(Math.sin(t * 6)) * 0.12; }
+      c.lookAt(S.pos.x, c.position.y, S.pos.z); c.rotateY(Math.PI);
+    }
+    spot.position.set(c.position.x, 11, c.position.z); spot.target.position.copy(c.position); glow.position.set(c.position.x, 1.2, c.position.z);
+  }
+  if (!S.reset && creature && creature.userData.banish == null && S.state === 'play') endNightmare(G);
+  if (!tick.n || t - tick.n > 0.15) { tick.n = t; drawHud(G); }
+}
+
+/* ---------- HUD + shop ---------- */
+function drawHud(G) {
+  const c = cap(), pill = document.querySelector('#canBox .pill'); if (!pill) return;
+  document.querySelector('#canBox .bar i').style.width = `${Math.min(100, (lvl.can / c) * 100)}%`;
+  document.querySelector('#canBox .cv').textContent = `${Math.round(lvl.can).toLocaleString('en-US')} / ${Math.round(c).toLocaleString('en-US')}`;
+  pill.classList.toggle('full', lvl.can >= c - 1e-6);
+  document.querySelector('#canBox .cc').textContent = run.coins.toLocaleString('en-US');
+  G.setExtra(S.shields ? `<span style="color:#5fd0ff">SAVES: ${S.shields}</span>` : '');
+}
+let shopOpen = false;
+function openShop(G) { shopOpen = true; drawShop(); document.getElementById('vshop').style.display = 'grid'; S.noPauseOnUnlock = true; if (document.pointerLockElement) document.exitPointerLock(); if (S.state === 'paused') { S.state = 'play'; G.show(''); } }
+function closeShop(G) { shopOpen = false; document.getElementById('vshop').style.display = 'none'; G.resume(); }
+function drawShop() {
+  document.querySelector('#vshop .cn').textContent = `🪙 ${run.coins.toLocaleString('en-US')}`;
+  const vac = VACS.map((v, i) => { const owned = run.owned.has(i), inHand = run.tier === i; const b = inHand ? '<button class="in">IN HAND</button>' : owned ? `<button class="eq" data-k="v${i}">EQUIP</button>` : `<button data-k="v${i}" ${run.coins < v.price ? 'disabled' : ''}>BUY 🪙 ${v.price.toLocaleString('en-US')}</button>`; return `<div class="it"><div class="nm">${v.name.toUpperCase()}</div><div class="d">Canister ${v.cap.toLocaleString('en-US')} · suction ${v.rate}/s · reach ${v.r} m</div>${b}</div>`; });
+  const up = Object.entries(UPG).map(([k, u]) => { const lv = run[k], p = u.prices[lv]; const b = p == null ? '<button class="in">MAXED</button>' : `<button data-k="u${k}" ${run.coins < p ? 'disabled' : ''}>LEVEL ${lv + 1} · 🪙 ${p.toLocaleString('en-US')}</button>`; return `<div class="it"><div class="nm">${u.name.toUpperCase()}</div><div class="d">${u.d} (now level ${lv})</div>${b}</div>`; });
+  document.querySelector('#vshop .grid').innerHTML = vac.concat(up).join('');
+}
+function buy(G, k) {
+  if (k[0] === 'v') { const i = +k.slice(1), v = VACS[i]; if (!run.owned.has(i)) { if (run.coins < v.price) return; run.coins -= v.price; run.owned.add(i); G.msg(`${v.name} bought!`, 'y'); } run.tier = i; equipVac(G); }
+  else { const u = k.slice(1), p = UPG[u].prices[run[u]]; if (p == null || run.coins < p) return; run.coins -= p; run[u]++; G.msg(`${UPG[u].name} level ${run[u]}!`, 'y'); lvl.fullMsg = false; }
+  drawShop(); drawHud(G);
+}
+window.__marsh = { P, run, lvl, alive: () => alive };
+game.start();
+</script>
+</body></html>
