@@ -38,7 +38,7 @@ const game = createGame({
     // snow mesh
     snowGeo = new THREE.PlaneGeometry(SNOW_W, LEN, NX - 1, NZ - 1); snowGeo.rotateX(-Math.PI / 2);
     snowGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(NX * NZ * 4).fill(1), 4));
-    const snowTex = canvasTex(256, 256, (x, w, h) => { const id = x.createImageData(w, h); for (let i = 0; i < w * h; i++) { const v = 236 + Math.random() * 19; id.data.set([v, v + 2, 255, 255], i * 4); } x.putImageData(id, 0, 0); }, [6, 50]);
+    const snowTex = canvasTex(512, 512, (x, w, h) => { x.fillStyle = '#f3f7fd'; x.fillRect(0, 0, w, h); for (let i = 0; i < 1800; i++) { const r = 4 + Math.random() * 26, px = Math.random() * w, py = Math.random() * h, gr = x.createRadialGradient(px, py, 0, px, py, r); const c = Math.random() < 0.5 ? '210,222,240' : '255,255,255'; gr.addColorStop(0, `rgba(${c},.35)`); gr.addColorStop(1, `rgba(${c},0)`); x.fillStyle = gr; x.fillRect(px - r, py - r, r * 2, r * 2); } for (let i = 0; i < 4000; i++) { x.fillStyle = `rgba(255,255,255,${Math.random()})`; x.fillRect(Math.random() * w, Math.random() * h, 1, 1); } }, [4, 34]);
     snowMesh = new THREE.Mesh(snowGeo, new THREE.MeshStandardMaterial({ map: snowTex, color: 0xffffff, roughness: 0.95, vertexColors: true, transparent: true }));
     snowMesh.receiveShadow = true; snowMesh.castShadow = false; G.scene.add(snowMesh);
     snowH = new Float32Array(NX * NZ);
@@ -180,7 +180,10 @@ function house(kind, lv, seed) {
   const W = kind === 'mansion' ? 14 : kind === 'stone' ? 12 : 9, D = 8, H = kind === 'mansion' || kind === 'stone' ? 6.2 : 3.4;
   g.add(box(W, H, D, hm(wall), 0, H / 2, 0));
   // roof (snow covered)
-  const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.01, D * 0.62, W + 0.6, 4, 1), mat(0xf6f9fc)); roof.rotation.z = Math.PI / 2; roof.rotation.x = Math.PI / 4; roof.scale.set(1, 1, 0.55); roof.position.y = H + 1.2; roof.castShadow = true; g.add(roof);
+  const rh = kind === 'mansion' || kind === 'stone' ? 2.6 : 2.4, sh = new THREE.Shape(); sh.moveTo(-D / 2 - 0.5, 0); sh.lineTo(D / 2 + 0.5, 0); sh.lineTo(0, rh); sh.closePath();
+  const rg = new THREE.ExtrudeGeometry(sh, { depth: W + 0.8, bevelEnabled: false }); rg.translate(0, 0, -(W + 0.8) / 2); rg.rotateY(Math.PI / 2);
+  const roof = new THREE.Mesh(rg, mat(0xf6f9fc)); roof.position.y = H; g.add(roof);
+  const eave = new THREE.Mesh(new THREE.ExtrudeGeometry((() => { const e = new THREE.Shape(); e.moveTo(-D / 2 - 0.55, -0.18); e.lineTo(D / 2 + 0.55, -0.18); e.lineTo(D / 2 + 0.55, 0.02); e.lineTo(-D / 2 - 0.55, 0.02); return e; })(), { depth: W + 0.9, bevelEnabled: false }).translate(0, 0, -(W + 0.9) / 2).rotateY(Math.PI / 2), hm(0x5b4a42)); eave.position.y = H; g.add(eave);
   const chim = box(0.8, 2.2, 0.8, hm(0x8b3a2b), W * 0.25, H + 1.6, 0); g.add(chim); g.add(box(0.9, 0.15, 0.9, mat(0xffffff), W * 0.25, H + 2.75, 0));
   // door + windows on the street side (+z local)
   const doorC = [0xb3261e, 0x1f3b6e, 0x2f5f3a, 0xffffff][Math.floor(Math.random() * 4)];
@@ -221,13 +224,16 @@ function buildTool(lv) {
   toolGroup.add(box(T.w, 0.06, 0.22, mat(T.blade, { r: 0.55 }), 0, -0.04, 0.06));
   for (let i = -2; i <= 2; i++) toolGroup.add(box(0.05, 0.3, 0.16, mat(T.blade, { r: 0.4 }), (i / 2.4) * T.w * 0.5, 0.1, 0.07));
   if (T.stripes) for (let i = 0; i < 10; i++) toolGroup.add(box(T.w / 20, 0.12, 0.09, mat(i % 2 ? 0xffc21a : 0x111111), -T.w / 2 + (i + 0.5) * T.w / 10, 0.2, -0.04));
-  if (T.frame) { toolGroup.add(box(T.w * 0.95, 0.05, 0.05, mat(T.frame, { m: 0.6, r: 0.4 }), 0, 0.3, 0.25)); for (const s of [-1, 1]) { const st = box(0.05, 0.05, 0.9, mat(T.frame, { m: 0.6 }), s * T.w * 0.35, 0.28, 0.6); st.rotation.y = -s * 0.5; toolGroup.add(st); } }
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.2, 10), mat(T.pole, { r: 0.6, m: T.pole === 0xb98a4e ? 0 : 0.5 }));
-  pole.rotation.x = Math.PI / 2 - 0.45; pole.position.set(0.12, 0.5, 0.9); toolGroup.add(pole);
-  if (lv > 0) { const grip = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.025, 8, 16), mat(0x111111)); grip.position.set(0.18, 0.95, 1.85); toolGroup.add(grip); }
+  const poleM = mat(T.pole, { r: 0.6, m: T.pole === 0xb98a4e ? 0 : 0.5 });
+  const base = new THREE.Vector3(0, 0.12, 0.1), hand = new THREE.Vector3(0.55, -0.15, 1.75);
+  toolGroup.add(rod(base, hand, 0.032, poleM));
+  if (T.frame) { const fm = mat(T.frame, { m: 0.6, r: 0.4 }); toolGroup.add(box(T.w * 0.92, 0.05, 0.05, fm, 0, 0.3, 0.12)); const knot = base.clone().lerp(hand, 0.28); for (const s of [-1, 1]) toolGroup.add(rod(new THREE.Vector3(s * T.w * 0.4, 0.3, 0.12), knot, 0.025, fm)); }
+  if (lv > 0) { const grip = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.028, 8, 16), mat(0x111111)); grip.position.copy(hand); grip.lookAt(base); toolGroup.add(grip); }
+  else { const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.22, 10), mat(0x1a1a1a)); knob.position.copy(hand); toolGroup.add(knob); }
   toolGroup.position.set(0.05, -0.55, -1.5); toolGroup.rotation.set(-0.18, 0.05, 0);
   toolBlade = blade;
 }
+function rod(a, b, r, m) { const d = b.clone().sub(a), c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 10), m); c.position.copy(a).addScaledVector(d, 0.5); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); return c; }
 function applyNight(G) {
   const on = nightOn;
   G.renderer.toneMappingExposure = on ? 0.7 : 1.05;

@@ -38,6 +38,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;user-s
 #titleCard{left:50%;top:34%;transform:translate(-50%,-50%);text-align:center;display:none}#titleCard .a{font-size:26px;color:#ffd23d}#titleCard .b{font-size:64px;line-height:1}#titleCard .c{font-size:20px}
 #blind{position:fixed;inset:0;background:#000;z-index:2;display:none}#blindTxt{left:50%;top:48%;transform:translate(-50%,-50%);text-align:center;display:none}#blindTxt .t{font-size:56px;color:#c9b8ff}#blindTxt .n{font-size:44px}#blindTxt .by{font-size:22px}
 #bigEv{left:50%;top:24%;transform:translateX(-50%);text-align:center;display:none}#bigEv .t{font-size:58px}#bigEv .by{display:flex;align-items:center;justify-content:center;gap:8px;font-size:20px;margin-top:4px}#bigEv .s{font-size:24px;margin-top:4px}
+body.inmenu .hud{display:none!important}
 #cross{left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
 .panel{position:fixed;inset:0;z-index:10;display:none;place-items:center;background:rgba(0,0,0,.25);backdrop-filter:blur(8px)}
 .panel.on{display:grid}
@@ -95,7 +96,7 @@ export function createGame(def) {
   const canvas = $('#view');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(prefs.fov, innerWidth / innerHeight, 0.05, 2000);
@@ -188,7 +189,7 @@ export function createGame(def) {
   });
 
   // ---------- menus ----------
-  const show = (id) => { for (const p of document.querySelectorAll('.panel')) p.classList.toggle('on', p.id === id); };
+  const show = (id) => { for (const p of document.querySelectorAll('.panel')) p.classList.toggle('on', p.id === id); document.body.classList.toggle('inmenu', id === 'menuMain' || id === 'win'); };
   let setBack = 'menuMain';
   function settingsPanel(from) {
     setBack = from;
@@ -230,7 +231,7 @@ export function createGame(def) {
     if (a === 'shop' && def.shop) { show(''); def.shop(G); }
   });
   function pause() { if (S.state !== 'play') return; S.state = 'paused'; mouseDown = false; show('menuPause'); if (document.pointerLockElement) document.exitPointerLock(); }
-  function resume() { S.state = 'play'; show(''); canvas.requestPointerLock(); }
+  function resume() { S.state = 'play'; show(''); canvas.requestPointerLock()?.catch?.(() => {}); }
   G.pause = pause; G.resume = resume; G.show = show;
 
   // ---------- levels ----------
@@ -445,11 +446,11 @@ export function createGame(def) {
   const dummy = new THREE.Object3D();
 
   // ---------- main loop ----------
-  const clock = new THREE.Clock();
+  const clock = new THREE.Timer();
   const fwd = new THREE.Vector3(), right = new THREE.Vector3();
   function loop() {
     requestAnimationFrame(loop);
-    const dt = Math.min(0.05, clock.getDelta()), t = now();
+    clock.update(); const dt = Math.min(0.05, clock.getDelta()), t = now();
     const playing = S.state === 'play';
     if (playing) {
       // timers
