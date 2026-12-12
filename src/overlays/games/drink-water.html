@@ -8,15 +8,16 @@
 import { createGame, THREE, canvasTex, rand, loadModel, loadMap } from './psgame.js';
 
 const LEVELS = [
-  { name: 'Sunny Lagoon', amount: 1.05e6, R: 30, dep: 6 },
-  { name: 'Shipwreck Bay', amount: 4.99e6, R: 36, dep: 8 },
-  { name: 'Tiki Cove', amount: 9.99e6, R: 42, dep: 10 },
-  { name: 'Coral Reef Isle', amount: 2e7, R: 48, dep: 12 },
-  { name: 'Paradise Atoll', amount: 5.04e7, R: 56, dep: 14 },
+  { name: 'Sunny Lagoon', amount: 1.05e6, R: 26, dep: 5, s: 0.4 },
+  { name: 'Shipwreck Bay', amount: 4.99e6, R: 30, dep: 6, s: 1.3 },
+  { name: 'Tiki Cove', amount: 9.99e6, R: 34, dep: 7, s: 2.2 },
+  { name: 'Coral Reef Isle', amount: 2e7, R: 38, dep: 8, s: 3.1 },
+  { name: 'Paradise Atoll', amount: 5.04e7, R: 44, dep: 10, s: 4.0 },
 ];
-const SK = [0.0025, 0.004, 0.0065, 0.01, 0.016, 0.026], REACH = [5, 6, 7.5, 9, 11, 14];
+const SK = [0.0025, 0.004, 0.0065, 0.01, 0.016, 0.026], REACH = [10, 12, 15, 18, 22, 28];
+const STRAW_COL = [[0xe0262e, 0xffffff], [0x2a7fe0, 0xffffff], [0xbfe8f5, 0xffffff], [0x2fa35c, 0xd8ffe0], [0x9aa4ae, 0xe8edf2], [0xffc93a, 0xb44cf0]];
 const BLADDER_UP = [1500, 6000, 25000, 100000, 400000];
-let L, R = 30, dep = 6, world, toolGroup, lagoon, sea, waterY = -0.1, krakenG = null, tentacles = [], rune = null, whirl = null;
+let L, R = 26, dep = 5, SEED = 0.4, skyDome, strawMesh, world, toolGroup, lagoon, sea, waterY = -0.1, krakenG = null, tentacles = [], rune = null, whirl = null;
 const run = { coins: 0, tier: 0, owned: new Set([0]), bl: 0 };
 const lvl = { bonus: 0, mul: 1, bladder: 0, cap: 560000, chests: [], potty: 0, add: 0, drainFx: null, sponge: null, wave: null, gull: null, carry: null, lift: null };
 const DEF = {
@@ -25,8 +26,9 @@ const DEF = {
   winGhost: 'BONE DRY!', winText: 'Every lagoon is empty. What a thirst!',
   css: `:root{--o:#0b4a6b;--accent:#7ff0ff}
     #blBox{position:fixed;right:22px;top:20px;z-index:3;font-family:'Luckiest Guy',Sora;color:#fff;text-align:right}
-    #blBox .pill{display:flex;align-items:center;gap:10px;background:linear-gradient(#3fb6ff,#1572d6);border:3px solid #d6f3ff;border-radius:99px;padding:6px 14px;box-shadow:0 6px 18px rgba(0,0,0,.35);font-size:18px}
-    #blBox .bar{width:160px;height:14px;border-radius:99px;background:rgba(0,0,0,.35);overflow:hidden}#blBox .bar i{display:block;height:100%;background:linear-gradient(90deg,#fff36b,#ffcf2e);transition:width .15s}
+    #blBox .pill{display:flex;align-items:center;gap:10px;background:linear-gradient(#155b94,#0b3a66);border:3px solid #7fd8ff;border-radius:16px;padding:6px 14px;box-shadow:0 6px 18px rgba(0,0,0,.35);font-size:17px}
+    #blBox .bar{width:190px;height:12px;border-radius:99px;background:#06213d;overflow:hidden;box-shadow:inset 0 1px 3px rgba(0,0,0,.6)}#blBox .bar i{display:block;height:100%;background:linear-gradient(90deg,#7ff0ff,#2fb8ff);transition:width .15s}
+    #blBox .pill .coins{margin:0;padding:0;background:none;border:0;color:#ffe066;font-size:17px}
     #blBox .pill.full .bar i{background:linear-gradient(90deg,#ff6a5c,#e0302c)}#blBox .pill.full{animation:pulse .6s infinite alternate}@keyframes pulse{to{filter:brightness(1.35)}}
     #blBox .coins{display:inline-flex;gap:6px;margin-top:8px;background:linear-gradient(#ffd84d,#f0a812);border:3px solid #fff3c4;border-radius:99px;padding:4px 14px;font-size:18px;color:#5a3a00}
     #near{position:fixed;left:50%;top:62%;transform:translateX(-50%);z-index:3;font:400 22px 'Luckiest Guy';color:#fff;background:rgba(10,90,160,.88);border:3px solid #d6f3ff;border-radius:14px;padding:6px 16px;display:none;text-align:center}
@@ -46,28 +48,28 @@ const DEF = {
   init(G) {
     world = new THREE.Group(); G.scene.add(world);
     toolGroup = new THREE.Group(); G.toolHolder.add(toolGroup);
-    lagoon = new THREE.Mesh(new THREE.CircleGeometry(1, 96), waterMat(0.82)); lagoon.rotation.x = -Math.PI / 2; lagoon.renderOrder = 1; G.scene.add(lagoon);
-    sea = new THREE.Mesh(new THREE.RingGeometry(1, 30, 96, 1), waterMat(0.92)); sea.rotation.x = -Math.PI / 2; G.scene.add(sea);
-    document.body.insertAdjacentHTML('beforeend', `<div id="blBox" class="ol"><div class="pill"><span>BLADDER</span><div class="bar"><i></i></div><span class="bv">0%</span></div><div class="coins">🪙 <b class="cc">0</b></div></div><div id="near"></div>
+    lagoon = new THREE.Mesh(new THREE.CircleGeometry(1, 96), waterMat(0.9)); lagoon.rotation.x = -Math.PI / 2; lagoon.renderOrder = 1; G.scene.add(lagoon);
+    sea = new THREE.Mesh(new THREE.RingGeometry(1, 40, 128, 1), waterMat(0.95, true)); sea.rotation.x = -Math.PI / 2; G.scene.add(sea);
+    document.body.insertAdjacentHTML('beforeend', `<div id="blBox" class="ol"><div class="pill"><span>BLADDER</span><div class="bar"><i></i></div><span class="bv">0%</span><span class="coins"><b class="cc">0</b> 🪙</span></div></div><div id="near"></div>
       <div id="tshop"><div class="box"><div class="top"><h2 class="ol">ISLAND TRADER</h2><div class="cn ol">🪙 0</div><button class="x">CLOSE</button></div><div style="font:600 13px Sora;margin-top:4px">Better straws and a bigger bladder, paid with the coins you earn drinking.</div><div class="grid"></div><div class="foot">E, X or Esc: close · The game keeps running while the shop is open</div></div></div>`);
     document.querySelector('#tshop .x').onclick = () => closeShop(G);
     document.querySelector('#tshop .grid').onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) buy(G, b.dataset.k); };
   },
   onNewRun(G) { run.coins = +G.cust('startCoins') || 0; run.tier = 0; run.owned = new Set([0]); run.bl = 0; },
   buildLevel(G, i) {
-    L = LEVELS[i]; R = L.R; dep = L.dep; world.clear(); clearFx(G);
+    L = LEVELS[i]; R = L.R; dep = L.dep; SEED = L.s; world.clear(); clearFx(G);
     lvl.bonus = 0; lvl.mul = G.cust('difficulty') === 'extreme' ? 0.5 : 1; lvl.bladder = 0; lvl.potty = 0; lvl.add = 0;
     lvl.cap = (+G.cust('bladder') || 560000);
-    G.scene.background = canvasTex(16, 256, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#3f9fe8'); g.addColorStop(0.6, '#cfefff'); g.addColorStop(1, '#e9f8ff'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
-    G.scene.fog = new THREE.Fog(0xcfefff, 150, 700);
+    G.scene.background = new THREE.Color('#bfe3fb'); G.scene.fog = new THREE.Fog(0xbfe3fb, 260, 1100); setSky('sunny');
     loadMap('map_island_' + (i + 1)).then((m) => { if (m && game.S.level === i) world.add(m); });
-    sea.scale.setScalar(R + 30); sea.position.y = -0.25;
+    sea.scale.setScalar(R * 1.55); sea.position.y = -0.3;
+    for (const w of [lagoon, sea]) { const u = w.material.uniforms; u.uR.value = R; u.uDep.value = dep; u.uS.value = SEED; }
     equipStraw(G); setWater(); drawHud(G);
   },
-  spawn() { return { pos: new THREE.Vector3(0, 1.2, R + 6), yaw: 0, pitch: -0.3 }; },
-  menuCam(G) { G.S.pos.set(R * 0.4, 16, R + 34); G.S.yaw = 0.25; G.S.pitch = -0.42; },
+  spawn() { const z = Rl(Math.PI / 2) * 1.16; return { pos: new THREE.Vector3(0, th(0, z), z), yaw: 0, pitch: -0.18 }; },
+  menuCam(G) { G.S.pos.set(R * 0.5, 20, R * 2.4); G.S.yaw = 0.2; G.S.pitch = -0.4; },
   groundAt(G, x, z) { return groundH(x, z); },
-  bounds() { return [-(R + 26), R + 26, -(R + 26), R + 26]; },
+  bounds() { return [-R * 2.3, R * 2.3, -R * 2.3, R * 2.3]; },
   lockMove: (G) => !!lvl.lift || !!lvl.carry,
   lockWork: () => shopOpen,
   customMove(G, dt) {
@@ -116,56 +118,125 @@ const share = (G, o) => (o.exact > 0 ? o.exact : (o.share ?? 5) / 100 * G.S.tota
 const straws = () => { const v = game.cust('straws'); const list = Array.isArray(v) && v.length ? v : [['Party Straw', 0], ['Super Sipper', 750], ['Clear Gulper', 5400], ['Tide Hose Straw', 28100], ['Ocean Guzzler 9000', 117000], ['Slurpanator 6000', 2000000]]; const hard = { hard: 1.5, extreme: 2 }[game.cust('difficulty')] || 1; return list.map(([name, price, on], i) => ({ name, price: Math.round(price * hard), on: on !== false, i })); };
 const tier = () => Math.max(0, Math.min(5, run.tier + lvl.bonus));
 const cap = () => Math.min(+game.cust('bladderMax') || 73920000, lvl.cap * Math.pow(1.5, run.bl) * lvl.mul);
-const POTTIES = () => (S.level >= 1 ? [0, 3, -3] : [0]).map((z) => new THREE.Vector3(-(R + 12) + 1.1, 1.2, z));
-const TRADER = () => new THREE.Vector3(0, 1.2, -(R + 12));
+const POTTIES = () => (S.level >= 1 ? [0, 3, -3] : [0]).map((z) => new THREE.Vector3(-1.5 * R + 1.1, 0, z));
+const TRADER = () => new THREE.Vector3(0, 0, -1.5 * R);
 const nearTrader = () => Math.hypot(S.pos.x - TRADER().x, S.pos.z - TRADER().z) < 4.2;
 const nearPotty = () => POTTIES().some((p) => Math.hypot(S.pos.x - p.x, S.pos.z - p.z) < 2.4);
 
 /* ---------- island shape (same profile as the Blender map) ---------- */
-function prof() { const p = []; for (let k = 0; k <= 12; k++) p.push([R * k / 12, -dep * (1 - (k / 12) ** 2)]); return p.concat([[R + 3, 1.2], [R + 22, 1.2], [R + 28, 0.3], [R + 34, -2], [R + 60, -3], [420, -3]]); }
-function groundH(x, z) {
-  const r = Math.hypot(x, z), p = prof(); let h = -3;
-  for (let i = 0; i < p.length - 1; i++) if (r <= p[i + 1][0]) { const k = (r - p[i][0]) / (p[i + 1][0] - p[i][0]); h = p[i][1] + (p[i + 1][1] - p[i][1]) * k; break; }
-  const pl = S.level < 2 ? 20 : 30; if (x > R + 4 - pl && x < R + 4 && Math.abs(z - 8) < 1.1) h = Math.max(h, 1.64);
+// island shape: the same formula builds the Blender terrain, so walking, drinking and the water line up exactly
+const Rl = (a) => R * (1 + 0.2 * Math.sin(2 * a + SEED) + 0.1 * Math.sin(3 * a + 1.7 * SEED) + 0.05 * Math.sin(5 * a + 0.3 * SEED));
+const sm = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+function th(x, z) {
+  const a = Math.atan2(z, x), r = Math.hypot(x, z), s = SEED;
+  const Rl = R * (1 + 0.2 * Math.sin(2 * a + s) + 0.1 * Math.sin(3 * a + 1.7 * s) + 0.05 * Math.sin(5 * a + 0.3 * s));
+  const Ri = R * (2.0 + 0.18 * Math.sin(3 * a + 0.4 * s) + 0.08 * Math.sin(7 * a + s));
+  const dune = 1.0 + 0.45 * Math.sin(x * 0.08 + s) * Math.sin(z * 0.07 + 2 * s) + 0.25 * Math.sin(x * 0.19 + 1) * Math.sin(z * 0.16 + s);
+  const q = r / Rl;
+  if (q < 1) return -dep * (1 - q * q) * (1 - 0.12 * Math.sin(x * 0.2) * Math.sin(z * 0.23));
+  let h = dune * sm(1, 1.12, q); const t = (r - Ri) / 16; if (t > 0) h = h + (-3 - h) * sm(0, 1, t);
   return h;
 }
-function waterR(y) { if (y <= -dep) return 0.1; if (y < 0) return R * Math.sqrt(1 + y / dep); return R + Math.min(3, y / 1.2 * 3); }
+const PIER = () => ({ x0: R * 1.4 - 30, x1: R * 1.4, z: 6 });
+function groundH(x, z) {
+  let h = Math.max(th(x, z), -3.05); const p = PIER();
+  if (x > p.x0 && x < p.x1 && Math.abs(z - p.z) < 1.15) h = Math.max(h, 1.69);
+  return h;
+}
 function setWater() {
   const f = Math.max(0, S.left / S.total);
   waterY = f <= 1 ? -dep + 0.12 + (dep - 0.22) * Math.pow(f, 0.8) : -0.1 + (f - 1) * 4;
-  const r = waterR(waterY) + 0.3; lagoon.position.set(0, waterY, 0); lagoon.scale.set(r, r, 1); lagoon.visible = S.left > 0;
+  lagoon.position.set(0, waterY, 0); lagoon.scale.set(R * 1.5, R * 1.5, 1); lagoon.visible = S.left > 0; lagoon.material.uniforms.uLvl.value = waterY;
 }
-function waterMat(alpha) {
-  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: { value: 0 }, uA: { value: alpha }, uStorm: { value: 0 } },
+const GLSL_TH = `
+  uniform float uR; uniform float uDep; uniform float uS;
+  float smx(float e0, float e1, float x){ float t = clamp((x - e0) / (e1 - e0), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
+  float th(float x, float z){
+    float a = atan(z, x), r = length(vec2(x, z)), s = uS;
+    float Rl = uR * (1.0 + 0.2 * sin(2.0 * a + s) + 0.1 * sin(3.0 * a + 1.7 * s) + 0.05 * sin(5.0 * a + 0.3 * s));
+    float Ri = uR * (2.0 + 0.18 * sin(3.0 * a + 0.4 * s) + 0.08 * sin(7.0 * a + s));
+    float dune = 1.0 + 0.45 * sin(x * 0.08 + s) * sin(z * 0.07 + 2.0 * s) + 0.25 * sin(x * 0.19 + 1.0) * sin(z * 0.16 + s);
+    float q = r / Rl;
+    if (q < 1.0) return -uDep * (1.0 - q * q) * (1.0 - 0.12 * sin(x * 0.2) * sin(z * 0.23));
+    float h = dune * smx(1.0, 1.12, q); float t = (r - Ri) / 16.0; if (t > 0.0) h = h + (-3.0 - h) * smx(0.0, 1.0, t);
+    return max(h, -3.05);
+  }`;
+function waterMat(alpha, sea) {
+  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
+    uniforms: { uT: { value: 0 }, uA: { value: alpha }, uStorm: { value: 0 }, uR: { value: R }, uDep: { value: dep }, uS: { value: SEED }, uLvl: { value: sea ? -0.3 : -0.1 }, uSky: { value: null } },
     vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform float uT; uniform float uA; uniform float uStorm; varying vec3 vW;
+    fragmentShader: `uniform float uT; uniform float uA; uniform float uStorm; uniform float uLvl; varying vec3 vW;` + GLSL_TH + `
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), u.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), u.x), u.y); }
       void main(){
-        vec2 p = vW.xz * 0.18; float w = n(p + uT * 0.25) * 0.6 + n(p * 2.3 - uT * 0.35) * 0.4;
-        float d = clamp(length(vW.xz) / 90.0, 0.0, 1.0);
-        vec3 shallow = vec3(0.45, 0.93, 0.92), deep = vec3(0.08, 0.5, 0.85);
-        vec3 col = mix(shallow, deep, smoothstep(0.2, 0.9, d) * 0.7 + w * 0.3);
-        float sp = smoothstep(0.82, 0.95, n(p * 6.0 + uT * 0.8)) * 0.7;
-        col += sp; col = mix(col, vec3(0.18, 0.24, 0.3), uStorm);
-        gl_FragColor = vec4(col, uA);
+        float depth = uLvl - th(vW.x, vW.z);
+        if (depth < -0.02) discard;
+        vec2 p = vW.xz * 0.22; float w = n(p + uT * 0.3) * 0.6 + n(p * 2.3 - uT * 0.4) * 0.4;
+        vec3 shore = vec3(0.55, 0.95, 0.9), shallow = vec3(0.16, 0.82, 0.88), deep = vec3(0.04, 0.42, 0.72), abyss = vec3(0.02, 0.24, 0.5);
+        vec3 col = mix(shore, shallow, smoothstep(0.0, 0.6, depth));
+        col = mix(col, deep, smoothstep(0.8, 3.5, depth)); col = mix(col, abyss, smoothstep(4.0, 9.0, depth));
+        col += (w - 0.5) * 0.06;
+        float foam = (1.0 - smoothstep(0.0, 0.22 + w * 0.15, depth)) * 0.9;
+        float glint = smoothstep(0.86, 0.97, n(p * 5.0 + uT * 0.9)) * 0.45 * smoothstep(0.3, 1.2, depth);
+        col = mix(col, vec3(1.0), foam) + glint;
+        col = mix(col, vec3(0.16, 0.22, 0.28), uStorm);
+        float a = mix(0.55, uA, smoothstep(0.0, 1.0, depth)); a = max(a, foam);
+        gl_FragColor = vec4(col, a);
         #include <colorspace_fragment>
       }` });
 }
-
+const skyTex = {};
+function setSky(k) {
+  if (!skyDome) { skyDome = new THREE.Mesh(new THREE.SphereGeometry(1500, 48, 24), new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, depthWrite: false })); skyDome.renderOrder = -10; game.scene.add(skyDome); }
+  if (!skyTex[k]) { skyTex[k] = new THREE.TextureLoader().load(`models/tex/sky_${k}.jpg`); skyTex[k].colorSpace = THREE.SRGBColorSpace; }
+  skyDome.material.map = skyTex[k]; skyDome.material.needsUpdate = true;
+}
 /* ---------- straw ---------- */
+// the straw is a bendy tube that stretches from your hand to where you drink, striped with a Blender-baked texture
+const stripeTex = new THREE.TextureLoader().load('models/tex/straw_stripes.png'); stripeTex.wrapS = stripeTex.wrapT = THREE.RepeatWrapping;
+const strawU = { c1: { value: new THREE.Color() }, c2: { value: new THREE.Color() }, rep: { value: 10 } };
 function equipStraw(G) {
   const k = tier(); G.setTool(straws()[k].name);
-  loadModel('straw_' + (k + 1)).then((m) => { if (!m || tier() !== k) return; toolGroup.clear(); m.traverse((o) => { if (o.isMesh) { o.castShadow = false; if (G.fxOn('golden')) { o.material = o.material.clone(); o.material.color.set(0xffd24a); o.material.metalness = 1; o.material.roughness = 0.2; } } }); toolGroup.add(m); toolGroup.userData.gold = G.fxOn('golden'); });
+  if (!strawMesh) {
+    const m = new THREE.MeshStandardMaterial({ map: stripeTex, roughness: 0.35 });
+    m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, { uC1: strawU.c1, uC2: strawU.c2, uRep: strawU.rep });
+      sh.fragmentShader = 'uniform vec3 uC1; uniform vec3 uC2; uniform float uRep;\n' + sh.fragmentShader.replace('#include <map_fragment>', 'vec4 sc = texture2D(map, vec2(vMapUv.x * uRep, vMapUv.y)); diffuseColor.rgb *= mix(uC2, uC1, step(0.5, sc.r));'); };
+    strawMesh = new THREE.Mesh(new THREE.BufferGeometry(), m); strawMesh.frustumCulled = false; game.scene.add(strawMesh);
+  }
+  const gold = G.fxOn('golden'), c = STRAW_COL[k];
+  strawU.c1.value.set(gold ? 0xffd24a : c[0]); strawU.c2.value.set(gold ? 0xfff0a0 : c[1]);
+  strawMesh.material.metalness = gold || k === 4 ? 0.85 : 0; strawMesh.material.roughness = gold || k === 4 ? 0.2 : 0.35;
+  toolGroup.userData.gold = gold;
+}
+const sp = { hand: new THREE.Vector3(), bend: new THREE.Vector3(), tip: new THREE.Vector3(), cur: new THREE.Vector3() };
+function drawStraw(G, target, dt) {
+  const cam = G.camera; cam.updateMatrixWorld();
+  sp.hand.set(0.34, -0.42, -0.42).applyMatrix4(cam.matrixWorld);
+  sp.bend.set(0.24, -0.08, -0.85).applyMatrix4(cam.matrixWorld);
+  const want = target || new THREE.Vector3(0.05, -0.75, -2.0).applyMatrix4(cam.matrixWorld);
+  if (!sp.init) { sp.cur.copy(want); sp.init = 1; } sp.cur.lerp(want, Math.min(1, dt * 10 + 0.02));
+  const mid = sp.bend.clone().lerp(sp.cur, 0.35); mid.y += 0.15;
+  const curve = new THREE.CatmullRomCurve3([sp.hand, sp.hand.clone().lerp(sp.bend, 0.6), sp.bend, mid, sp.cur]);
+  const r = 0.03 + tier() * 0.008, len = curve.getLength(), seg = 90, rad = 10;
+  const g = new THREE.TubeGeometry(curve, seg, r, rad, false), pa = g.attributes.position;
+  // accordion ribs on the bend
+  for (let i = 0; i <= seg; i++) { const t = i / seg; if (t < 0.18 || t > 0.42) continue; const c = curve.getPointAt(t), k = 1 + 0.18 * Math.max(0, Math.sin(t * len * 70));
+    for (let j = 0; j <= rad; j++) { const v = i * (rad + 1) + j; pa.setXYZ(v, c.x + (pa.getX(v) - c.x) * k, c.y + (pa.getY(v) - c.y) * k, c.z + (pa.getZ(v) - c.z) * k); } }
+  g.computeVertexNormals(); strawMesh.geometry.dispose(); strawMesh.geometry = g; strawU.rep.value = len / 0.16;
 }
 const cam = new THREE.Vector3(), dir = new THREE.Vector3(), hit = new THREE.Vector3();
 let coinAcc = 0;
+function aimWater(G) { // where the straw would reach the water, even when not drinking
+  G.camera.getWorldPosition(cam); G.camera.getWorldDirection(dir); if (dir.y > -0.03) return null;
+  const t = (waterY - cam.y) / dir.y, reach = REACH[tier()] * (G.fxOn('shrink') ? 0.5 : 1); if (t > reach * 1.6) return null;
+  const p = cam.clone().addScaledVector(dir, t); return th(p.x, p.z) < waterY - 0.02 && Math.hypot(p.x, p.z) < R * 1.5 ? p : null;
+}
 function sip(G, dt) {
   if (G.fxOn('clog') || G.fxOn('theft')) return false;
   if (lvl.bladder >= cap() - 1e-6) { if (!sip.m || performance.now() - sip.m > 4000) { sip.m = performance.now(); G.pop('BLADDER FULL!', '#ff5a5a'); G.msg('Bladder full! Find the porta-potty and hold E', 'r'); } return false; }
   G.camera.getWorldPosition(cam); G.camera.getWorldDirection(dir); if (dir.y > -0.03 || S.left <= 0) return false;
   const t = (waterY - cam.y) / dir.y, reach = REACH[tier()] * (G.fxOn('shrink') ? 0.5 : 1); if (t > reach * 1.6) return false;
-  hit.copy(cam).addScaledVector(dir, t); if (Math.hypot(hit.x, hit.z) > waterR(waterY)) return false;
+  hit.copy(cam).addScaledVector(dir, t); if (th(hit.x, hit.z) > waterY - 0.02 || Math.hypot(hit.x, hit.z) > R * 1.5) return false;
   const now = performance.now() / 1000; lvl.turbo = (lvl.turbo || []).filter((x) => x > now); lvl.slow = (lvl.slow || []).filter((x) => x > now);
   const diff = { easy: 1.3, normal: 1, hard: 0.8, extreme: 0.6 }[G.cust('difficulty')] || 1;
   const rate = S.total * SK[tier()] * (+G.cust('drinkSpeed') || 1) * diff * Math.pow(1.5, lvl.turbo.length) / Math.pow(1.5, lvl.slow.length) * (G.fxOn('golden') ? 2 : 1) * (G.fxOn('shrink') ? 0.5 : 1);
@@ -222,7 +293,7 @@ function divineChains(G) {
   rune.position.set(0, 30, 0);
   loadModel('asset_chain_link').then((m) => { if (!m || !rune) return; for (let c = 0; c < 6; c++) for (let i = 0; i < 22; i++) { const l = m.clone(); const a = c / 6 * Math.PI * 2; l.position.set(Math.cos(a) * 6 * (1 - i / 22) + Math.cos(a) * 1.5, -i * 1.1, Math.sin(a) * 6 * (1 - i / 22)); l.rotation.y = i % 2 ? Math.PI / 2 : 0; rune.add(l); } });
   if (krakenG) krakenG.userData.sink = 0;
-  lvl.lift = null; lvl.carry = { t: 0, from: S.pos.clone(), to: new THREE.Vector3(0, 1.2, R + 6) };
+  lvl.lift = null; lvl.carry = { t: 0, from: S.pos.clone(), to: new THREE.Vector3(0, th(0, R * 1.25), R * 1.25) };
 }
 function clearFx(G) {
   krakenOff(G); lvl.lift = null; lvl.carry = null;
@@ -236,13 +307,14 @@ function tick(G, dt, t) {
   lagoon.material.uniforms.uT.value = t; sea.material.uniforms.uT.value = t;
   const storm = krakenG && !rune ? 1 : 0; const st = lagoon.material.uniforms.uStorm; st.value += (storm * 0.6 - st.value) * Math.min(1, dt * 2); sea.material.uniforms.uStorm.value = st.value;
   DEF.sunI = 2.2 - st.value * 2.4; DEF.hemiI = 1.1 - st.value * 0.9;
-  if (storm && !tick.storm) { tick.storm = 1; tick.sky = G.scene.background; G.scene.background = canvasTex(16, 256, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#2b3038'); g.addColorStop(0.6, '#5d6670'); g.addColorStop(1, '#7d8690'); x.fillStyle = g; x.fillRect(0, 0, w, h); }); G.scene.fog.color.set('#5d6670'); G.scene.fog.near = 60; G.scene.fog.far = 400; }
-  if (!storm && tick.storm) { tick.storm = 0; G.scene.background = tick.sky; G.scene.fog.color.set(0xcfefff); G.scene.fog.near = 150; G.scene.fog.far = 700; }
+  if (storm && !tick.storm) { tick.storm = 1; setSky('storm'); G.scene.fog.color.set('#6d7680'); G.scene.fog.near = 80; G.scene.fog.far = 500; }
+  if (!storm && tick.storm) { tick.storm = 0; setSky('sunny'); G.scene.fog.color.set(0xbfe3fb); G.scene.fog.near = 260; G.scene.fog.far = 1100; }
+  if (skyDome) skyDome.position.copy(G.camera.position);
   if (G.fxOn('golden') !== !!toolGroup.userData.gold) equipStraw(G);
-  toolGroup.visible = S.state !== 'menu' && !G.fxOn('theft');
+  if (strawMesh) strawMesh.visible = S.state !== 'menu' && !G.fxOn('theft');
   const working = S.working && S.state === 'play' && !shopOpen && !lvl.lift;
   const sipping = working && dt > 0 ? sip(G, dt) : false;
-  toolGroup.position.set(0, sipping ? Math.sin(t * 8) * 0.01 : 0, sipping ? -0.05 : 0);
+  if (strawMesh && strawMesh.visible) drawStraw(G, sipping ? hit.clone() : aimWater(G), dt || 0.016);
   // porta-potty: hold E
   const near = document.getElementById('near');
   if (S.state === 'play' && nearPotty() && !shopOpen) {
@@ -270,7 +342,7 @@ function tick(G, dt, t) {
     if (krakenG) { const want = Math.atan2(S.pos.x - krakenG.position.x, S.pos.z - krakenG.position.z); krakenG.rotation.y += Math.atan2(Math.sin(want - krakenG.rotation.y), Math.cos(want - krakenG.rotation.y)) * Math.min(1, dt * 2); poseKraken(t, u.sink == null); }
   }
   if (!S.reset && krakenG && !rune && krakenG.userData.sink == null && S.state === 'play') { krakenOff(G); lvl.lift = null; }
-  if (S.state === 'play' && S.pos.y < -dep - 2) { S.pos.set(0, 1.2, R + 6); S.vel.set(0, 0, 0); }
+  if (S.state === 'play' && S.pos.y < -dep - 2) { S.pos.set(0, th(0, R * 1.25), R * 1.25); S.vel.set(0, 0, 0); }
   if (S.left > 0 && S.left < S.total * 0.00002) { S.left = 0; setWater(); }
   if (!tick.n || t - tick.n > 0.15) { tick.n = t; drawHud(G); }
 }
