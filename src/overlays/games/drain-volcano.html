@@ -1,0 +1,250 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Drain the Volcano</title>
+<link rel="stylesheet" href="../overlay.css">
+</head><body>
+<script src="../overlay.js"></script>
+<script src="ps-data.js"></script>
+<script type="module">
+import { createGame, THREE, canvasTex, rand, loadModel, loadMap } from './psgame.js';
+
+const LEVELS = [
+  { name: 'Cinder Bowl', amount: 1.05e6, R: 32, Dp: 14, sky: ['#3a0f0a', '#e0703a'], fog: '#7a2f18' },
+  { name: 'Frostfire Peak', amount: 4.99e6, R: 38, Dp: 16, sky: ['#5d6878', '#c9d2dc'], fog: '#9aa4b0' },
+  { name: 'Emerald Caldera', amount: 9.99e6, R: 44, Dp: 18, sky: ['#3f88c9', '#d6eef7'], fog: '#b6d6e2' },
+  { name: 'Sulfur Springs', amount: 2e7, R: 50, Dp: 20, sky: ['#5f5a22', '#d9cf7a'], fog: '#a59d55' },
+  { name: 'The Ember Sanctum', amount: 5.04e7, R: 58, Dp: 24, sky: ['#0b070c', '#2a1420'], fog: '#1c0f16', cave: true },
+];
+const TOOLS = [
+  { name: 'Magma Siphon', k: 0.004, price: 0, d: 'A trusty single-nozzle siphon.' },
+  { name: 'Thermal Vacuum', k: 0.0075, price: 1500, d: 'Heat-proof vacuum with a pressure tank.' },
+  { name: 'Triple Magma Extractor', k: 0.013, price: 6000, d: 'Three nozzles pull three streams at once.' },
+  { name: 'Magma Vortex', k: 0.022, price: 20000, d: 'A spinning vortex that drags lava up in a spiral.' },
+  { name: 'Inferno Core Pump', k: 0.04, price: 60000, d: 'The biggest pump there is: drains a lake in minutes.' },
+];
+let L, R = 32, Dp = 14, world, toolGroup, lava, lavaLight, lavaY = -1, stream, embers, smoke;
+const run = { coins: 0, tier: 0, owned: new Set([0]) };
+const lvl = { bonus: 0, erupt: 0, bombs: [], chains: null, sword: null, shards: null, dragFrom: null };
+const prof = (y) => { const Rb = R * 0.35; return Rb + (R - Rb) * Math.sqrt(Math.max(0, (y + Dp) / Dp)); };
+const GY = 1.12, onLedge = (x, z) => Math.abs(x) < 6 && z > R - 6.6 && z < R + 11;
+const DEF = {
+  id: 'drain-volcano', name: 'Drain the Volcano', counter: 'Lava', verb: 'DRAIN', eyeHeight: 1.65,
+  logoHtml: '<span style="color:#fff">DRAIN THE</span><br><span style="color:#ffb347;font-size:100px">VOLCANO</span>',
+  winGhost: 'BONE DRY!', winText: 'Every volcano is drained. The lava is all yours!',
+  css: `:root{--o:#4a1206;--accent:#ff9a3c;--panelBg:linear-gradient(180deg,#3a2420,#1d1110);--panelLine:#ff9a3c;--headBg:linear-gradient(#ffb347,#ff7a1a)}
+    #coinBox{position:fixed;right:22px;top:20px;z-index:3;display:flex;align-items:center;gap:8px;background:linear-gradient(#ffd84d,#f0a812);border:3px solid #fff3c4;border-radius:99px;padding:6px 16px;font:400 24px 'Luckiest Guy';color:#5a3a00;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+    #near{position:fixed;left:50%;top:62%;transform:translateX(-50%);z-index:3;font:400 22px 'Luckiest Guy';color:#fff;background:rgba(160,50,10,.88);border:3px solid #ffb347;border-radius:14px;padding:6px 16px;display:none}
+    body.inmenu #coinBox,body.inmenu #near{display:none}
+    #lshop{position:fixed;inset:0;z-index:12;display:none;place-items:center;background:rgba(0,0,0,.4);backdrop-filter:blur(6px)}
+    #lshop .box{width:min(880px,92vw);border-radius:24px;background:linear-gradient(180deg,#3a2420,#1d1110);border:5px solid #ff9a3c;padding:22px 24px;box-shadow:0 20px 50px rgba(0,0,0,.6);font-family:'Luckiest Guy',Sora;color:#fff}
+    #lshop .top{display:flex;align-items:center;gap:14px}#lshop h2{margin:0;font-size:38px;font-weight:400;flex:1;color:#ffb347}#lshop .cn{background:#0e0706;border-radius:12px;padding:6px 14px;font-size:22px;color:#ffe066}
+    #lshop .x{border:0;border-radius:12px;padding:8px 16px;font:400 20px 'Luckiest Guy';color:#fff;background:linear-gradient(#ff6a5c,#e0302c);cursor:pointer}
+    #lshop .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:14px;max-height:58vh;overflow:auto}
+    #lshop .it{background:rgba(255,140,40,.08);border:2px solid rgba(255,154,60,.35);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}#lshop .it .nm{font-size:20px}#lshop .it .d{font:600 12px Sora;opacity:.9;min-height:30px}
+    #lshop .it button{margin-top:auto;border:0;border-radius:12px;padding:9px;font:400 18px 'Luckiest Guy';color:#fff;cursor:pointer;background:linear-gradient(#ffb347,#ff6a1a)}#lshop .it button.eq{background:linear-gradient(#45a8ff,#1e6fe0)}#lshop .it button.in,#lshop .it button:disabled{background:#4a3a36;cursor:default;opacity:.85}
+    #lshop .foot{font:600 12px Sora;opacity:.85;margin-top:10px;text-align:center}`,
+  levels: LEVELS.map((l) => ({ ...l, title: true })), tornadoName: 'FIRE WHIRL!', debrisColor: 0xff7a1a, removeColor: '#ffb347',
+  resetBy: 'SUMMONED BY', savedTitle: 'FROST BLADE!', savedLine: 'The chains shatter',
+  shop: (G) => openShop(G),
+  init(G) {
+    world = new THREE.Group(); G.scene.add(world);
+    toolGroup = new THREE.Group(); G.toolHolder.add(toolGroup);
+    lava = new THREE.Mesh(new THREE.CircleGeometry(1, 96), lavaMat()); lava.rotation.x = -Math.PI / 2; G.scene.add(lava);
+    lavaLight = new THREE.PointLight(0xff6a1a, 60, 120, 1.4); G.scene.add(lavaLight);
+    stream = pts(260, 0xff7a1a, 0.13); embers = pts(500, 0xff7a1a, 0.12); smoke = smokeCloud(G);
+    document.body.insertAdjacentHTML('beforeend', `<div id="coinBox" class="ol">🪙 <b class="cc">0</b></div><div id="near">E · LAVA SUPPLY SHOP</div>
+      <div id="lshop"><div class="box"><div class="top"><h2 class="ol">LAVA SUPPLY SHOP</h2><div class="cn ol">🪙 0</div><button class="x">CLOSE</button></div><div style="font:600 13px Sora;opacity:.9;margin-top:4px">Bigger extraction tools, paid with the coins you earn draining lava.</div><div class="grid"></div><div class="foot">E, X or Esc: close · The game keeps running while the shop is open</div></div></div>`);
+    document.querySelector('#lshop .x').onclick = () => closeShop(G);
+    document.querySelector('#lshop .grid').onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) buy(G, +b.dataset.k); };
+  },
+  onNewRun() { run.coins = 0; run.tier = 0; run.owned = new Set([0]); },
+  buildLevel(G, i) {
+    L = LEVELS[i]; R = L.R; Dp = L.Dp; world.clear(); lvl.bonus = 0; lvl.erupt = 0; clearFx(G);
+    G.scene.background = canvasTex(16, 256, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, L.sky[0]); g.addColorStop(0.7, L.sky[1]); g.addColorStop(1, L.sky[1]); x.fillStyle = g; x.fillRect(0, 0, w, h); });
+    G.scene.fog = new THREE.Fog(new THREE.Color(L.fog), 60, L.cave ? 160 : 420);
+    loadMap('map_volcano_' + (i + 1)).then((m) => {
+      if (!m || game.S.level !== i) return;
+      m.traverse((o) => { if (o.isMesh && o.name.startsWith('craterfloor') && o.material.map) { const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const q of ms) if (q.map && /cracked/.test(q.name)) { q.emissiveMap = q.map; q.emissive.setRGB(1, 0.55, 0.3); q.emissiveIntensity = 0.7; } } if (o.isMesh && /lavafall/.test(o.material?.name || '')) { o.material.emissive = new THREE.Color(0xff6a1a); o.material.emissiveIntensity = 2; } });
+      world.add(m);
+    });
+    equipTool(G); drawHud(G); setLava();
+    if (i === 0) setTimeout(() => G.msg('Lava Supply Shop on the platform: walk up and press E', 'y'), 1200);
+  },
+  spawn() { return { pos: new THREE.Vector3(0, GY, R - 3.5), yaw: 0, pitch: -0.42 }; },
+  menuCam(G) { G.S.pos.set(0, 20, R + 8); G.S.yaw = 0; G.S.pitch = -0.55; },
+  groundAt(G, x, z) { return onLedge(x, z) ? GY : -100; },
+  bounds() { return [-4.3, 4.3, R - 6.1, R + 10]; },
+  sunI: 1.6, hemiI: 1.0,
+  lockMove: (G) => !!G.S.reset || !!lvl.carry,
+  lockWork: () => shopOpen,
+  customMove(G, dt) {
+    const S = G.S;
+    if (lvl.carry) { lvl.carry.t += dt; const k = Math.min(1, lvl.carry.t / 1.6); S.pos.lerpVectors(lvl.carry.from, lvl.carry.to, k); S.pos.y += Math.sin(k * Math.PI) * 4; if (k >= 1) lvl.carry = null; return true; }
+    if (!S.reset) return false;
+    // dragged out over the lava by the chains while the countdown runs
+    const total = S.reset.total || 60, f = Math.min(1, 1 - Math.max(0, S.reset.t) / total);
+    if (!lvl.dragFrom) lvl.dragFrom = S.pos.clone();
+    const over = new THREE.Vector3(0, Math.max(lavaY + 3, -2), R - 13);
+    S.pos.lerpVectors(lvl.dragFrom, over, f * f * (3 - 2 * f)); S.pos.x += Math.sin(performance.now() / 300) * 0.05; S.groundY = S.pos.y; return true;
+  },
+  onKey(G, code) {
+    if (code === 'KeyE' && G.S.state === 'play') { if (shopOpen) closeShop(G); else if (nearShop()) openShop(G); }
+    if ((code === 'KeyX' || code === 'Escape') && shopOpen) closeShop(G);
+  },
+  drawExtra: (G) => drawHud(G),
+  applyAmount(G, d) { const S = G.S; if (d < 0) { const t = Math.min(S.left, -d); S.left -= t; G.addCleared(t); coins(G, t, true); setLava(); return t; } const a = Math.min(d, S.total - S.left); S.left += a; setLava(); return a; },
+  onResetStart(G, kind, user) { G.S.reset.total = G.S.reset.t; lvl.dragFrom = null; chainsOn(G); G.big('INFERNAL CHAINS!', '#ff5a1a', user, { verb: 'SUMMONED BY', line: 'Magma chains drag you over the lava!' }, 4000); },
+  onResetEnd(G, saved) { if (saved) frostBlade(G); else chainsOff(G); lvl.dragFrom = null; },
+  onLevelDone(G) { const b = Math.round(G.S.total / 2400 * 0.25); run.coins += b; G.msg(`Volcano drained! +${b.toLocaleString('en-US')} coins`, 'y'); drawHud(G); },
+  events: {
+    upgrade: (G, n, o, u) => { lvl.bonus = Math.min(4 - run.tier, lvl.bonus + n); equipTool(G); G.pop('UPGRADE!', '#7dff8f', u && u.name.toUpperCase()); G.msg(`${tool().name} equipped`, 'y'); },
+    downgrade: (G, n, o, u) => { let k = n; while (k-- > 0) { if (lvl.bonus > 0) lvl.bonus--; else lvl.bonus = Math.max(-run.tier, lvl.bonus - 1); } equipTool(G); G.pop('DOWNGRADE!', '#ff5a5a', u && u.name.toUpperCase()); G.msg(`${tool().name} equipped`, 'r'); },
+    eruption: (G, n, o, u) => { const amt = (o.exact > 0 ? o.exact : (o.share ?? 5) / 100 * G.S.total) * n; lvl.erupt += amt; G.fxAdd('quake', 5); G.S.quakeI = 0.9; for (let i = 0; i < 10 + 4 * n; i++) setTimeout(() => lavaBomb(G), i * 180); G.pop('ERUPTION!', '#ff3b1a', u && u.name.toUpperCase()); },
+    fling: (G, n, o, u) => { const S = G.S; S.vel.set(rand(-3, 3), 11, rand(2, 5)); S.onGround = false; G.pop('FLING!', '#ff5a5a', u && u.name.toUpperCase()); },
+    flingrag: (G, n, o, u) => { const S = G.S; S.vel.set(rand(-3, 3), 11, rand(2, 5)); S.onGround = false; S.ragdoll = { t: -1.2, dur: 3, side: 1 }; G.pop('FLING!', '#ff5a5a', u && u.name.toUpperCase()); },
+    knockback: (G, n, o, u) => { const S = G.S; S.vel.set(0, 3, 9 * (o.strength || 1)); S.onGround = false; G.pop('KNOCKBACK!', '#ff5a5a', u && u.name.toUpperCase()); },
+  },
+  update(G, dt, t) { tick(G, dt, t); },
+};
+const game = createGame(DEF);
+const S = game.S;
+const tier = () => Math.max(0, Math.min(4, run.tier + lvl.bonus));
+const tool = () => TOOLS[tier()];
+const SHOPP = () => new THREE.Vector3(-4, GY, R + 6);
+const nearShop = () => Math.hypot(S.pos.x - SHOPP().x, S.pos.z - SHOPP().z) < 4;
+
+/* ---------- lava surface ---------- */
+function lavaMat() {
+  return new THREE.ShaderMaterial({
+    uniforms: { uT: { value: 0 }, uHeat: { value: 1 } },
+    vertexShader: 'varying vec2 vP; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vP = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform float uT; uniform float uHeat; varying vec2 vP;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+      float n(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), u.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), u.x), u.y); }
+      float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++){ v += a * n(p); p *= 2.03; a *= 0.5; } return v; }
+      void main(){
+        vec2 p = vP * 0.09; float t = uT * 0.05;
+        float q = fbm(p + vec2(t, -t * 0.7)); float r = fbm(p * 1.7 + q * 2.0 + vec2(-t * 1.3, t));
+        float crust = smoothstep(0.42, 0.62, r);              // dark cooling crust floating on hot lava
+        float cracks = 1.0 - smoothstep(0.0, 0.08, abs(r - 0.5));
+        vec3 hot = mix(vec3(1.0, 0.32, 0.03), vec3(1.0, 0.85, 0.35), pow(q, 2.0));
+        vec3 col = mix(hot * 1.6, vec3(0.12, 0.05, 0.03), crust * 0.85) + vec3(1.0, 0.5, 0.1) * cracks * 0.8 * crust;
+        gl_FragColor = vec4(col * uHeat * 0.85, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+function setLava() {
+  const f = Math.max(0, Math.min(1.2, S.left / S.total));
+  lavaY = -Dp + 0.35 + (Dp - 1.35) * Math.pow(Math.min(1, f), 0.75) + Math.max(0, f - 1) * 1.5;
+  const r = prof(Math.min(-0.2, lavaY)) + 0.8; lava.position.set(0, lavaY, 0); lava.scale.set(r, r, 1); lava.visible = S.left > 0;
+  lavaLight.position.set(0, lavaY + 6, 0); lavaLight.intensity = S.left > 0 ? 40 + 60 * Math.min(1, f) : 0; lavaLight.distance = R * 3;
+}
+function pts(n, color, size) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({ color, size, transparent: true, opacity: 0.9, depthWrite: false })); p.frustumCulled = false; game.scene.add(p); return p; }
+function smokeCloud(G) {
+  const tex = canvasTex(64, 64, (x, w, h) => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
+  const g = new THREE.Group(); for (let i = 0; i < 26; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: 0x6a5f5a, transparent: true, opacity: 0.35, depthWrite: false })); s.userData = { a: rand(0, 6.28), r: rand(0, 1), y: rand(0, 1), sp: rand(0.6, 1.2) }; g.add(s); } G.scene.add(g); return g;
+}
+
+/* ---------- tools ---------- */
+function equipTool(G) {
+  const k = tier(); G.setTool(TOOLS[k].name);
+  loadModel('cannon_' + (k + 1)).then((m) => { if (!m || tier() !== k) return; toolGroup.clear(); m.traverse((o) => { if (o.isMesh) { o.castShadow = false; if (/magmaglow/.test(o.material.name)) { o.material.emissive = new THREE.Color(0xff6a1a); o.material.emissiveIntensity = 2.2; } } }); toolGroup.add(m); });
+}
+let coinAcc = 0;
+function coins(G, litres, pop) { coinAcc += litres / 2400; const c = Math.floor(coinAcc); if (c > 0) { coinAcc -= c; run.coins += c; if (pop) G.pop(`+${c.toLocaleString('en-US')} COINS`, '#ffd84d'); } }
+const cam = new THREE.Vector3(), dir = new THREE.Vector3(), tip = new THREE.Vector3(), hit = new THREE.Vector3();
+function drain(G, dt) {
+  G.camera.getWorldPosition(cam); G.camera.getWorldDirection(dir);
+  if (dir.y > -0.05 || S.left <= 0) return false;
+  const t = (lavaY - cam.y) / dir.y; if (t > 140) return false;
+  hit.copy(cam).addScaledVector(dir, t); if (Math.hypot(hit.x, hit.z) > prof(Math.min(-0.2, lavaY))) return false;
+  const rate = S.total * tool().k * (G.fxOn('tiny') ? 0.5 : 1) * (G.fxOn('giant') ? 1.6 : 1);
+  const take = Math.min(S.left, rate * dt); S.left -= take; G.addCleared(take); coins(G, take, false);
+  if (!drain.p || performance.now() - drain.p > 900) { drain.p = performance.now(); G.pop(`-${Math.round(rate * 0.9).toLocaleString('en-US')}`, '#ffb347'); }
+  setLava(); return true;
+}
+
+/* ---------- eruption, chains, frost blade ---------- */
+function lavaBomb(G) {
+  const g = new THREE.Group(); G.scene.add(g); loadModel('asset_lava_bomb').then((m) => { if (m) { m.traverse((o) => { if (o.isMesh && /magmaglow/.test(o.material.name)) { o.material.emissive = new THREE.Color(0xff6a1a); o.material.emissiveIntensity = 2; } }); g.add(m); } });
+  const a = rand(0, 6.28), r0 = rand(0, prof(lavaY) * 0.7), from = new THREE.Vector3(Math.cos(a) * r0, lavaY, Math.sin(a) * r0);
+  let b = rand(0, 6.28); if (Math.abs(b - Math.PI / 2) < 0.5) b += 1.2;   // never land on the ledge
+  const to = new THREE.Vector3(Math.cos(b) * (R + rand(2, 18)), rand(0, 4), Math.sin(b) * (R + rand(2, 18)));
+  lvl.bombs.push({ g, from, to, t: 0, dur: rand(1.6, 2.6), h: rand(14, 30) });
+}
+function chainLine(G, n, from, to, mat) { const g = new THREE.Group(); G.scene.add(g); return g; }
+function chainsOn(G) {
+  chainsOff(G); const g = new THREE.Group(); G.scene.add(g); lvl.chains = { g, links: [] };
+  loadModel('asset_magma_link').then((m) => { if (!m || !lvl.chains) return; m.traverse((o) => { if (o.isMesh && /magmaglow/.test(o.material.name)) { o.material.emissive = new THREE.Color(0xff6a1a); o.material.emissiveIntensity = 2; } }); for (let c = 0; c < 2; c++) for (let i = 0; i < 40; i++) { const l = m.clone(); l.userData = { c, i }; lvl.chains.g.add(l); lvl.chains.links.push(l); } });
+}
+function chainsOff(G) { if (lvl.chains) { G.scene.remove(lvl.chains.g); lvl.chains = null; } }
+function frostBlade(G) {
+  const g = new THREE.Group(); G.scene.add(g); loadModel('asset_ice_sword').then((m) => { if (m) { m.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0x66ccff); o.material.emissiveIntensity = 0.8; } }); g.add(m); } });
+  lvl.sword = { g, t: 0 };
+  // chains freeze white then shatter into ice shards
+  if (lvl.chains) lvl.chains.g.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set(0xe8f6ff); o.material.emissive = new THREE.Color(0x9fdcff); o.material.emissiveIntensity = 0.6; } });
+  setTimeout(() => { const pts = []; if (lvl.chains) lvl.chains.links.forEach((l) => pts.push(l.getWorldPosition(new THREE.Vector3()))); chainsOff(G); shatter(G, pts); }, 700);
+  lvl.carry = { t: 0, from: S.pos.clone(), to: new THREE.Vector3(0, GY, R - 3.5) };
+}
+function shatter(G, at) {
+  const n = Math.min(300, at.length * 4 + 60), geo = new THREE.TetrahedronGeometry(0.12), m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0xdff4ff, emissive: 0x6fc8ff, emissiveIntensity: 0.6, roughness: 0.2 }), n);
+  const ps = Array.from({ length: n }, (_, i) => ({ p: (at[i % Math.max(1, at.length)] || S.pos).clone(), v: new THREE.Vector3(rand(-4, 4), rand(1, 7), rand(-4, 4)) }));
+  m.frustumCulled = false; G.scene.add(m); lvl.shards = { m, ps, t: 0 };
+}
+function clearFx(G) { for (const b of lvl.bombs) G.scene.remove(b.g); lvl.bombs = []; chainsOff(G); if (lvl.sword) { G.scene.remove(lvl.sword.g); lvl.sword = null; } if (lvl.shards) { G.scene.remove(lvl.shards.m); lvl.shards = null; } lvl.carry = null; }
+
+/* ---------- frame ---------- */
+const dummy = new THREE.Object3D();
+function tick(G, dt, t) {
+  if (!L) return;
+  lava.material.uniforms.uT.value = t;
+  toolGroup.visible = S.state !== 'menu';
+  const working = S.working && S.state === 'play' && !shopOpen && !S.reset;
+  const draining = working && dt > 0 ? drain(G, dt) : false;
+  toolGroup.position.set(draining ? rand(-0.004, 0.004) : 0, draining ? rand(-0.004, 0.004) : 0, 0);
+  // the lava stream spirals from the lake into the nozzle
+  stream.visible = draining;
+  if (draining) {
+    tip.copy(cam).addScaledVector(dir, 1.3); tip.y -= 0.25; const a = stream.geometry.attributes.position.array;
+    for (let i = 0; i < 260; i++) { const k = (t * 1.3 + i / 260) % 1, sw = (1 - k) * 1.4; const ang = k * 18 + i; a[i * 3] = hit.x + (tip.x - hit.x) * k + Math.cos(ang) * sw; a[i * 3 + 1] = hit.y + (tip.y - hit.y) * k + Math.sin(k * Math.PI) * 2 + Math.sin(ang) * sw * 0.5; a[i * 3 + 2] = hit.z + (tip.z - hit.z) * k + Math.sin(ang) * sw; }
+    stream.geometry.attributes.position.needsUpdate = true;
+  }
+  // embers + smoke over the lake
+  if (dt > 0) {
+    const a = embers.geometry.attributes.position.array, rr = prof(Math.min(-0.2, lavaY));
+    for (let i = 0; i < 500; i++) { let y = a[i * 3 + 1] + dt * (1.5 + (i % 7) * 0.4) * (G.fxOn('quake') ? 3 : 1); if (y > lavaY + 18 || y < lavaY - 1) { const an = rand(0, 6.28), r = rand(0, rr); a[i * 3] = Math.cos(an) * r; a[i * 3 + 2] = Math.sin(an) * r; y = lavaY + rand(0, 2); } a[i * 3 + 1] = y; a[i * 3] += Math.sin(t + i) * dt * 0.4; }
+    embers.geometry.attributes.position.needsUpdate = true; embers.visible = S.left > 0;
+    for (const s of smoke.children) { const u = s.userData; u.y += dt * 0.04 * u.sp; if (u.y > 1) { u.y = 0; u.a = rand(0, 6.28); u.r = rand(0, 1); } const r = u.r * prof(lavaY) * 0.8; s.position.set(Math.cos(u.a) * r, lavaY + 2 + u.y * 40, Math.sin(u.a) * r); s.scale.setScalar(8 + u.y * 26); s.material.opacity = 0.3 * (1 - u.y) * (S.left > 0 ? 1 : 0.4); }
+  }
+  // eruption pours lava back
+  if (lvl.erupt > 0 && S.state === 'play') { const add = Math.min(lvl.erupt, Math.max(S.total * 0.01, lvl.erupt) * dt / 4); lvl.erupt -= add; S.left = Math.min(S.total * 1.2, S.left + add); setLava(); }
+  for (let i = lvl.bombs.length - 1; i >= 0; i--) { const b = lvl.bombs[i]; b.t += dt / b.dur; const k = Math.min(1, b.t); b.g.position.lerpVectors(b.from, b.to, k); b.g.position.y += Math.sin(k * Math.PI) * b.h; b.g.rotation.x += dt * 4; if (b.t >= 1.3) { G.scene.remove(b.g); lvl.bombs.splice(i, 1); } }
+  // infernal chains: from the lava up to the player
+  if (lvl.chains && lvl.chains.links.length) {
+    const end = S.pos.clone().add(new THREE.Vector3(0, 0.9, 0));
+    for (const l of lvl.chains.links) { const { c, i } = l.userData, s = c ? 1 : -1, k = i / 39; const start = new THREE.Vector3(s * 6, lavaY, R - 16); l.position.lerpVectors(start, end, k).add(new THREE.Vector3(s * Math.sin(k * Math.PI) * 1.5, Math.sin(k * Math.PI) * -2 + Math.sin(t * 3 + i) * 0.08, 0)); l.rotation.set(t * 0.2 + i, i % 2 ? Math.PI / 2 : 0, 0); }
+  }
+  if (lvl.sword) { const s = lvl.sword; s.t += dt; const k = Math.min(1, s.t / 0.8); s.g.position.set(S.pos.x - 6 + 12 * k, S.pos.y + 6 - 4 * k, S.pos.z - 4); s.g.rotation.set(0, 0, -1.2 + 2.4 * k); if (s.t > 2.2) { G.scene.remove(s.g); lvl.sword = null; } }
+  if (lvl.shards) { const sh = lvl.shards; sh.t += dt; sh.ps.forEach((q, i) => { q.v.y -= 12 * dt; q.p.addScaledVector(q.v, dt); dummy.position.copy(q.p); dummy.rotation.set(sh.t * 5 + i, sh.t * 3, 0); dummy.scale.setScalar(Math.max(0.01, 1 - sh.t / 2.5)); dummy.updateMatrix(); sh.m.setMatrixAt(i, dummy.matrix); }); sh.m.instanceMatrix.needsUpdate = true; if (sh.t > 2.5) { G.scene.remove(sh.m); lvl.shards = null; } }
+  if (!S.reset && lvl.chains && !lvl.sword) chainsOff(G);
+  // falling off the ledge: back to the start
+  if (S.state === 'play' && !S.reset && !lvl.carry && S.pos.y < -2) { S.pos.set(0, GY, R - 3.5); S.vel.set(0, 0, 0); }
+  document.getElementById('near').style.display = S.state === 'play' && !shopOpen && nearShop() ? 'block' : 'none';
+  if (S.left <= S.total * 0.00002 && S.left > 0) { S.left = 0; setLava(); }
+  if (!tick.n || t - tick.n > 0.2) { tick.n = t; drawHud(G); }
+}
+
+/* ---------- HUD + shop ---------- */
+function drawHud(G) { const el = document.querySelector('#coinBox .cc'); if (el) el.textContent = run.coins.toLocaleString('en-US'); G.setExtra(S.shields ? `<span style="color:#5fd0ff">SAVES: ${S.shields}</span>` : ''); }
+let shopOpen = false;
+function openShop(G) { shopOpen = true; drawShop(); document.getElementById('lshop').style.display = 'grid'; S.noPauseOnUnlock = true; if (document.pointerLockElement) document.exitPointerLock(); if (S.state === 'paused') { S.state = 'play'; G.show(''); } }
+function closeShop(G) { shopOpen = false; document.getElementById('lshop').style.display = 'none'; G.resume(); }
+function drawShop() {
+  document.querySelector('#lshop .cn').textContent = `🪙 ${run.coins.toLocaleString('en-US')}`;
+  document.querySelector('#lshop .grid').innerHTML = TOOLS.map((t, i) => { const owned = run.owned.has(i), inHand = run.tier === i; const b = inHand ? '<button class="in">IN HAND</button>' : owned ? `<button class="eq" data-k="${i}">EQUIP</button>` : `<button data-k="${i}" ${run.coins < t.price ? 'disabled' : ''}>BUY 🪙 ${t.price.toLocaleString('en-US')}</button>`; return `<div class="it"><div class="nm">${t.name.toUpperCase()}</div><div class="d">${t.d}</div>${b}</div>`; }).join('');
+}
+function buy(G, i) { const t = TOOLS[i]; if (!run.owned.has(i)) { if (run.coins < t.price) return; run.coins -= t.price; run.owned.add(i); G.msg(`${t.name} bought!`, 'y'); } run.tier = i; lvl.bonus = 0; equipTool(G); drawShop(); drawHud(G); }
+window.__vol = { lvl, run, setLava };
+game.start();
+</script>
+</body></html>

@@ -84,7 +84,7 @@ const game = createGame({
   },
   spawn(G) { return { pos: cradlePos(new THREE.Vector3()), yaw: 0, pitch: -0.05 }; },
   menuCam(G) { G.S.pos.set(half * 0.55, 0, half + 45); G.S.yaw = 0.25; G.S.pitch = 0.75; },
-  customMove(G, dt) { moveCradle(G, dt); },
+  customMove(G, dt) { moveCradle(G, dt); return true; },
   lockWork: (G) => G.fxOn('theft'),
   onKey(G, code) {
     if (code === 'KeyB' && (G.S.state === 'play')) { if (shopOpen) closeShop(G); else openShop(G); }

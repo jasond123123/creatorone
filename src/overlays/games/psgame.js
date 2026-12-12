@@ -125,6 +125,12 @@ export function createGame(def) {
   const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
   addEventListener('resize', resize); resize();
   const toolHolder = new THREE.Group(); camera.add(toolHolder); scene.add(camera);
+  // soft studio environment so metal and glass from the Blender models reflect something instead of rendering black
+  { const env = new THREE.Scene(), g = new THREE.SphereGeometry(50, 32, 16), c = [], p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 50, k = Math.max(0, y); c.push(0.55 + 0.45 * k, 0.58 + 0.42 * k, 0.62 + 0.38 * k); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+    env.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+    const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(env, 0.04).texture; scene.environmentIntensity = 0.55; pm.dispose(); }
 
   // ---------- state ----------
   const S = {
@@ -496,7 +502,7 @@ export function createGame(def) {
       S.vel.x += (tx - S.vel.x) * Math.min(1, k * dt); S.vel.z += (tz - S.vel.z) * Math.min(1, k * dt);
       const grav = fxOn('lowgrav') ? 7 : fxOn('highgrav') ? 30 : 20;
       if (keys.Space && S.onGround && canMove) { S.vel.y = fxOn('jump') ? 16 : fxOn('lowgrav') ? 8 : fxOn('highgrav') ? 4 : 6.5; S.onGround = false; }
-      if (def.customMove) def.customMove(G, dt); else {
+      if (!(def.customMove && def.customMove(G, dt))) {
         S.vel.y -= grav * dt;
         if (fxOn('tornado') && tornado) { const dx = tornado.position.x - S.pos.x, dz = tornado.position.z - S.pos.z, d = Math.hypot(dx, dz) || 1; const pull = S.tornadoPull || 4; S.vel.x += (dx / d * pull * 0.6 + (-dz / d) * pull) * dt * 3; S.vel.z += (dz / d * pull * 0.6 + (dx / d) * pull) * dt * 3; }
         S.pos.addScaledVector(S.vel, dt);
