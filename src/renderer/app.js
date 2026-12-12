@@ -365,7 +365,7 @@ function topSettings(isGift) {
     { k: 'swap', label: 'Swap picture every', type: 'range', min: 0, max: 10, unit: 's', v: '3', zero: 'Off', hint: 'Switches between the viewer\'s profile picture and their gift. 0 = gift only.' },
     { k: 'gop', label: 'Picture opacity', type: 'range', min: 0, max: 100, unit: '%', v: '100' },
     { h: 'Text', icon: 'edit' },
-    { k: 'font', label: 'Font', type: 'font', v: 'Fredoka', options: ['Fredoka', 'Sora', 'Luckiest Guy', 'Exo 2', 'Inter', 'Arial', 'Impact', 'Verdana', 'Trebuchet MS', 'Georgia', 'Comic Sans MS', 'Courier New'] },
+    { k: 'font', label: 'Font', type: 'font', v: 'Fredoka', options: ['Fredoka', 'Rubik', 'Sora', 'Luckiest Guy', 'Exo 2', 'Inter', 'Arial', 'Impact', 'Verdana', 'Trebuchet MS', 'Georgia', 'Comic Sans MS', 'Courier New'] },
     { k: 'fsize', label: 'Font size', type: 'range', min: 20, max: 100, v: '50' },
     { k: 'lh', label: 'Line spacing', type: 'range', min: 0, max: 100, v: '50' },
     { k: 'ls', label: 'Letter spacing', type: 'range', min: 0, max: 100, v: '50' },
@@ -401,7 +401,7 @@ const FX_OPTS = [['none', 'None'], ['glow', 'Glow'], ['shadow', 'Shadow'], ['rai
 function counterSettings() {
   return [
     { h: 'Text' },
-    { k: 'font', label: 'Font', type: 'select', v: 'Sora', options: ['Sora', 'Luckiest Guy', 'Fredoka', 'Exo 2', 'Inter', 'Arial', 'Impact', 'Verdana', 'Trebuchet MS', 'Georgia', 'Comic Sans MS', 'Courier New'] },
+    { k: 'font', label: 'Font', type: 'select', v: 'Sora', options: ['Sora', 'Luckiest Guy', 'Fredoka', 'Rubik', 'Exo 2', 'Inter', 'Arial', 'Impact', 'Verdana', 'Trebuchet MS', 'Georgia', 'Comic Sans MS', 'Courier New'] },
     { k: 'fsize', label: 'Font size', type: 'range', min: 20, max: 100, v: '50' },
     { k: 'lh', label: 'Line spacing', type: 'range', min: 0, max: 100, v: '50' },
     { k: 'ls', label: 'Letter spacing', type: 'range', min: 0, max: 100, v: '50' },
@@ -429,7 +429,7 @@ function counterSettings() {
 function jarSettings() {
   return [
     { h: 'Text' },
-    { k: 'font', label: 'Font', type: 'select', v: 'Inter', options: ['Inter', 'Sora', 'Exo 2', 'Luckiest Guy', 'Fredoka', 'Arial', 'Impact', 'Verdana', 'Trebuchet MS', 'Georgia', 'Comic Sans MS', 'Courier New'] },
+    { k: 'font', label: 'Font', type: 'select', v: 'Inter', options: ['Inter', 'Sora', 'Exo 2', 'Luckiest Guy', 'Fredoka', 'Rubik', 'Arial', 'Impact', 'Verdana', 'Trebuchet MS', 'Georgia', 'Comic Sans MS', 'Courier New'] },
     { k: 'fsize', label: 'Font size', type: 'range', min: 20, max: 100, v: '50' },
     { k: 'lh', label: 'Line spacing', type: 'range', min: 0, max: 100, v: '50' },
     { k: 'ls', label: 'Letter spacing', type: 'range', min: 0, max: 100, v: '50' },
@@ -861,7 +861,7 @@ folModal.innerHTML = `<form class="modal glass cust-modal" autocomplete="off">
       <div class="cust-group">
         <div class="cust-h">Text</div>
         <label class="crow"><span>Font</span><select class="select" name="font">
-          ${['Exo 2', 'Sora', 'Inter', 'Luckiest Guy', 'Fredoka', 'Arial', 'Impact', 'Segoe UI', 'Verdana', 'Trebuchet MS', 'Georgia', 'Comic Sans MS', 'Courier New'].map((f) => `<option>${f}</option>`).join('')}</select></label>
+          ${['Exo 2', 'Sora', 'Inter', 'Luckiest Guy', 'Fredoka', 'Rubik', 'Arial', 'Impact', 'Segoe UI', 'Verdana', 'Trebuchet MS', 'Georgia', 'Comic Sans MS', 'Courier New'].map((f) => `<option>${f}</option>`).join('')}</select></label>
         <label class="crow"><span>Font size</span><input type="range" name="size" min="10" max="100"><output data-show="size"></output></label>
         <label class="crow"><span>Line spacing</span><input type="range" name="lh" min="10" max="100"><output data-show="lh"></output></label>
         <label class="crow"><span>Letter spacing</span><input type="range" name="ls" min="0" max="100"><output data-show="ls"></output></label>

@@ -63,7 +63,7 @@ window.TopFX = {
     const alias = coin ? (CO.params.get('alias') || '').trim() : '';
     const sig = (coin ? 'c' : '') + '|' + alias;
     if (!el._built || el._sig !== sig) {
-      el.innerHTML = (coin ? '<img class="coin" src="coin.png" alt="">' : '') + '<span class="num"></span>' + (alias ? `<span class="alias">${CO.esc(alias)}</span>` : '');
+      el.innerHTML = (coin ? '<img class="coin" src="coin.png" alt="">' : '') + '<span class="num"></span>' + (alias ? `<span class="num alias">${CO.esc(alias)}</span>` : '');
       el._built = true; el._sig = sig; el._v = el._v || 0;
       el.querySelector('.num').textContent = prefix + CO.fmt(el._v);
     }

@@ -10,7 +10,7 @@ body { height: 100vh; display: grid; place-items: center; }
   text-shadow: 0 3px 0 var(--ink), 0 -1px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink);
 }
 .label { font-size: 66px; color: #f2f3ff; display: flex; align-items: center; gap: 10px; text-transform: uppercase; position: relative; z-index: 2; }
-.art { position: relative; width: 260px; height: 260px; display: grid; place-items: center; margin: 2px 0 -58px; z-index: 1; }
+.art { position: relative; width: 260px; height: 260px; display: grid; place-items: center; margin: 16px 0 -58px; z-index: 1; }
 
 /* light rays behind the picture */
 .art .rays {
@@ -33,6 +33,7 @@ body { height: 100vh; display: grid; place-items: center; }
   transition: opacity .45s, transform .55s cubic-bezier(.2, 1.5, .4, 1), filter .45s; }
 .face.show { opacity: var(--gop, 1); transform: none; filter: none; }
 .face.out { opacity: 0; transform: scale(1.3); filter: blur(8px) brightness(2); transition: opacity .28s ease-in, transform .28s ease-in, filter .28s; }
+.f-gift { inset: -9%; }
 .f-gift img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .5)); animation: float 3.2s ease-in-out infinite; }
 .f-gift .none { font-size: 110px; text-shadow: none; }
 .f-av .pic {
@@ -92,11 +93,12 @@ body { height: 100vh; display: grid; place-items: center; }
 .name { font-size: calc(var(--nsize, 104px) * var(--fs, 1)); color: var(--ncolor, #fff); transform: translateY(var(--ny, 0px)); line-height: var(--lh, 1.15); }
 .value { transform: translateY(var(--cy, 0px)); }
 .value .num { font-size: calc(var(--csize, 94px) * var(--fs, 1)); }
-.value .coin { width: calc(var(--csize, 94px) * .96 * var(--fs, 1)); height: calc(var(--csize, 94px) * .96 * var(--fs, 1)); }
-.value .alias { font-size: calc(var(--csize, 94px) * .55 * var(--fs, 1)); color: var(--ccolor, #ffcf4d); text-shadow: 0 3px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink); }
+.value .coin { width: calc(var(--csize, 94px) * .58 * var(--fs, 1)); height: calc(var(--csize, 94px) * .58 * var(--fs, 1)); }
+/* the coins alias (e.g. "COINS") looks exactly like the amount, in capitals */
+.value .alias { text-transform: uppercase; }
 .solid-coins:not(.themed) .value .num { background: none; color: var(--ccolor, #ffcf4d); -webkit-text-fill-color: var(--ccolor, #ffcf4d); animation: none; }
 .solid-coins:not(.themed) .value.bump .num { animation: bump .55s cubic-bezier(.2, 1.6, .4, 1); }
-.no-border, .no-border .alias { text-shadow: none !important; }
+.no-border { text-shadow: none !important; }
 .no-border .value .num { filter: none; }
 .no-gift .art { display: none; }
 .no-coins .value { display: none; }
@@ -127,7 +129,6 @@ body { height: 100vh; display: grid; place-items: center; }
 .themed .label.wave:not(.fx-rainbow):not(.fx-gradient) .ch { background-image: inherit; background-size: inherit; background-repeat: inherit; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
 .themed .value.bump .num { animation: sweep 3.4s ease-in-out infinite, bump .55s cubic-bezier(.2, 1.6, .4, 1); }
 .themed.no-border .label, .themed.no-border .value .num { filter: drop-shadow(0 0 14px color-mix(in srgb, var(--c1) 45%, transparent)); }
-.themed .value .alias { color: var(--c1); }
 .themed .label.fx-glow { text-shadow: none !important; }
 @keyframes sweep { 0% { background-position: 130% 0, 0 0; } 60%, 100% { background-position: -30% 0, 0 0; } }
 /* Top Streak: the count is the "×2" */
