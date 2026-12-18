@@ -102,6 +102,7 @@ body { height: 100vh; display: grid; place-items: center; }
 .no-border .value .num { filter: none; }
 .no-gift .art { display: none; }
 .no-coins .value { display: none; }
+.no-coin-icon .value .coin { display: none; }
 /* text effects */
 .fx-glow { text-shadow: 0 0 .12em currentColor, 0 0 .35em currentColor, 0 3px 0 var(--ink) !important; }
 .fx-shadow { text-shadow: 0 .07em 0 var(--ink), 0 .14em .25em rgba(0, 0, 0, .6) !important; }

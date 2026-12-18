@@ -24,6 +24,7 @@
     t.classList.toggle('no-border', P.get('border') === '0');
     t.classList.toggle('no-gift', P.get('gift') === '0');
     t.classList.toggle('no-coins', P.get('coins') === '0');
+    t.classList.toggle('no-coin-icon', P.get('coinicon') === '0');
     t.classList.toggle('solid-coins', P.get('shine') === '0');
     t.classList.toggle('themed', P.get('theme') !== 'custom');
     t.classList.toggle('coin-after', (P.get('coinpos') || 'after') === 'after');
