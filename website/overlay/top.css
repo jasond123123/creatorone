@@ -115,7 +115,12 @@ body { height: 100vh; display: grid; place-items: center; }
 .wave .ch { display: inline-block; animation: wave 1.4s ease-in-out infinite; animation-delay: calc(var(--i) * 70ms); }
 .wave .sp { display: inline-block; width: .3em; }
 @keyframes wave { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-.14em); } }
-.fx-rainbow.wave .ch, .fx-gradient.wave .ch { -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; background-image: inherit; background-size: inherit; }
+/* with waves only the letters are painted: colours on the whole line too would show as a square behind the first letter */
+.fx-rainbow.wave, .fx-gradient.wave { background: none; animation: none; }
+.wave.fx-rainbow .ch, .wave.fx-gradient .ch { -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.wave.fx-rainbow .ch { background-image: linear-gradient(90deg, #ff4f6d, #ffb347, #ffe14a, #4fe38a, #3ec5ff, #9b6bff, #ff4f6d); background-size: 800% 100%; animation: wave 1.4s ease-in-out infinite calc(var(--i) * 70ms), rainbowch 3s linear infinite calc(var(--i) * -200ms); }
+.wave.fx-gradient .ch { background-image: linear-gradient(90deg, #ff4f9a, #b45cff, #25d4f4); }
+@keyframes rainbowch { to { background-position: -114.29% 0; } }
 
 /* ---------- Gift colours (Colour theme: Match gift) ---------- */
 /* glossy gradient in the gift's colours with a light sweeping across */
