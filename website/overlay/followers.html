@@ -1,0 +1,122 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Follower Count</title><link rel="stylesheet" href="overlay.css">
+<style>
+  @font-face { font-family: 'Exo 2'; src: url(fonts/exo-2-latin-700-normal.woff2) format('woff2'); font-weight: 700; }
+  @font-face { font-family: 'Exo 2'; src: url(fonts/exo-2-latin-800-normal.woff2) format('woff2'); font-weight: 800; }
+  @font-face { font-family: 'Luckiest Guy'; src: url(fonts/luckiest-guy-latin-400-normal.woff2) format('woff2'); }
+  :root { --font: 'Exo 2', sans-serif; --size: 50; --lh: 50; --ls: 50; --color: #dedede; --fill1: #ff3b7f; --fill2: #25f4ee; }
+  html, body { width: 100%; height: 100%; }
+  body { display: grid; place-items: center; overflow: hidden; }
+  .w { --s: calc(var(--size) / 50); position: relative; font-family: var(--font); color: var(--color); font-size: calc(var(--s) * 20px); line-height: calc(1 + (var(--lh) - 50) / 100); letter-spacing: calc((var(--ls) - 50) * 0.004em); text-align: center; }
+  .prof { display: inline-flex; align-items: center; gap: .55em; text-align: left; margin-bottom: .2em; }
+  .prof img, .prof .ph { width: 2.6em; height: 2.6em; border-radius: 50%; object-fit: cover; border: .16em solid rgba(255,255,255,.25); background: #c9cbd3; flex: none; }
+  .prof .ph { display: grid; place-items: center; overflow: hidden; }
+  .prof .ph svg { width: 70%; height: 70%; margin-top: 25%; fill: #fff; }
+  .prof b { display: block; font-weight: 700; font-size: 1.15em; line-height: 1.1; }
+  .prof small { display: block; font-size: .68em; opacity: .6; font-weight: 700; }
+  .num { font-weight: 800; font-size: 3.2em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .lbl { font-weight: 700; font-size: .85em; letter-spacing: calc(.14em + (var(--ls) - 50) * 0.004em); text-transform: uppercase; margin-top: .25em; }
+  .bar { position: relative; height: .7em; border-radius: 99px; background: rgba(255,255,255,.14); overflow: hidden; margin: .6em auto 0; width: 14em; }
+  .bar i { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--fill1), var(--fill2)); transition: width .8s cubic-bezier(.2,.9,.3,1); }
+  .goal { font-weight: 700; font-size: .7em; opacity: .75; margin-top: .3em; }
+  .no-label .lbl, .no-prof .prof, .no-bar .bar, .no-bar .goal { display: none !important; }
+  .bump .num { animation: bump .5s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes bump { 40% { transform: scale(1.12); } }
+
+  /* text variations */
+  .v-outline .num, .v-outline .lbl, .v-outline .prof b { -webkit-text-stroke: .045em rgba(0,0,0,.85); paint-order: stroke fill; }
+  .v-shadow .num, .v-shadow .lbl, .v-shadow .prof { text-shadow: 0 .08em 0 rgba(0,0,0,.7), 0 .15em .4em rgba(0,0,0,.45); }
+  .v-glow .num, .v-glow .lbl { text-shadow: 0 0 .25em var(--fill1), 0 0 .6em var(--fill1); }
+  .v-tiktok .num { text-shadow: -.05em -.03em 0 #25f4ee, .05em .03em 0 #fe2c55; }
+
+  /* 2: card */
+  .s2 { background: rgba(14,14,26,.82); border: 1px solid rgba(255,255,255,.12); border-radius: 1.1em; padding: .8em 1.4em 1em; box-shadow: 0 1em 2.4em rgba(0,0,0,.45); }
+  /* 3: side by side */
+  .s3 { display: flex; align-items: center; gap: .9em; text-align: left; background: rgba(14,14,26,.82); border-radius: 999px; padding: .5em 1.6em .5em .5em; box-shadow: 0 1em 2.4em rgba(0,0,0,.45); }
+  .s3 .prof { margin: 0; } .s3 .prof > div { display: none; }
+  .s3 .prof img, .s3 .prof .ph { width: 3.4em; height: 3.4em; }
+  .s3 .num { font-size: 2.4em; } .s3 .lbl { margin-top: 0; font-size: .7em; }
+  .s3 .bar { width: 10em; margin: .35em 0 0; height: .5em; } .s3 .goal { text-align: left; }
+  /* 4: TikTok badge */
+  .s4 .badge { display: inline-flex; align-items: center; gap: .4em; background: #000; border-radius: .5em; padding: .25em .7em; font-weight: 800; font-size: .8em; color: #fff; margin-bottom: .3em; }
+  .s4 .badge img { width: 1.1em; height: 1.1em; }
+  .s4 .num { font-size: 3.8em; }
+  .badge { display: none; } .s4 .badge { display: inline-flex; }
+  .s4 .prof { display: none; }
+  canvas { position: fixed; inset: 0; pointer-events: none; }
+</style></head>
+<body>
+<div class="w" id="w">
+  <div class="badge"><img src="tiktok-logo.png" alt=""><span id="badgeName">@username</span></div>
+  <div class="prof" id="prof"><span class="ph" id="ph"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M2 24c0-6 4.5-9 10-9s10 3 10 9z"/></svg></span><div><b id="name">Creator Name</b><small id="handle">@username</small></div></div>
+  <div class="txt"><div class="num" id="num">0</div><div class="lbl" id="lbl">Followers</div>
+  <div class="bar"><i id="fill"></i></div><div class="goal" id="goalTxt"></div></div>
+</div>
+<canvas id="fx"></canvas>
+<script src="overlay.js"></script>
+<script>
+  const P = CO.params, $ = (id) => document.getElementById(id);
+  const w = $('w');
+  const style = Math.min(4, Math.max(1, CO.num('style', 1)));
+  w.classList.add('s' + style, 'v-' + (P.get('variation') || 'simple'));
+  if (P.get('showLabel') === '0') w.classList.add('no-label');
+  if (P.get('showProfile') === '0') w.classList.add('no-prof');
+  const milestone = P.get('milestone') !== 'none';
+  if (!milestone || P.get('showBar') === '0') w.classList.add('no-bar');
+  const confetti = P.get('confetti') !== '0';
+  const root = document.documentElement.style;
+  if (P.get('font')) root.setProperty('--font', `'${P.get('font')}', sans-serif`);
+  for (const k of ['size', 'lh', 'ls']) if (P.get(k)) root.setProperty('--' + k, CO.num(k, 50));
+  if (P.get('color')) root.setProperty('--color', P.get('color'));
+  $('lbl').textContent = CO.str('label', 'Followers');
+  const startGoal = Math.max(1, CO.num('goal', 10)), stay = P.get('when') === 'stay';
+  let goal = startGoal, shown = -1;
+
+  function setProfile(o) {
+    if (!o) return;
+    $('name').textContent = o.name || o.handle || 'Creator';
+    $('handle').textContent = o.handle ? '@' + o.handle : '';
+    $('badgeName').textContent = o.handle ? '@' + o.handle : (o.name || '');
+    if (o.avatar && !$('av')) { const im = new Image(); im.id = 'av'; im.referrerPolicy = 'no-referrer'; im.src = o.avatar; $('ph').replaceWith(im); }
+  }
+  function show(n) {
+    n = Math.max(0, Math.round(n));
+    if (milestone && n >= goal) {
+      if (shown >= 0 && shown < goal && confetti) burst();
+      if (!stay) while (n >= goal) goal += startGoal;
+    }
+    if (n !== shown && shown >= 0) { w.classList.remove('bump'); void w.offsetWidth; w.classList.add('bump'); }
+    shown = n;
+    $('num').textContent = n.toLocaleString('en-US');
+    const base = stay ? 0 : goal - startGoal;
+    $('fill').style.width = Math.min(100, ((n - base) / (goal - base)) * 100) + '%';
+    $('goalTxt').textContent = n >= goal && stay ? 'Goal reached! 🎉' : `Goal: ${goal.toLocaleString('en-US')}`;
+  }
+
+  // confetti when the goal is reached
+  const cv = $('fx'), cx = cv.getContext('2d'); let parts = [], raf = 0;
+  function burst() {
+    cv.width = innerWidth; cv.height = innerHeight;
+    const cols = ['#ff3b7f', '#25f4ee', '#ffd23d', '#7c5cff', '#2fe39a', '#ffffff'];
+    for (let i = 0; i < 140; i++) parts.push({ x: innerWidth / 2, y: innerHeight / 2, vx: (Math.random() - .5) * 16, vy: -Math.random() * 14 - 4, r: Math.random() * 6, c: cols[i % cols.length], s: 4 + Math.random() * 6, life: 1 });
+    if (!raf) tick();
+  }
+  function tick() {
+    cx.clearRect(0, 0, cv.width, cv.height);
+    for (const p of parts) { p.vy += .45; p.x += p.vx; p.y += p.vy; p.vx *= .99; p.r += .2; p.life -= .008; cx.save(); cx.globalAlpha = Math.max(0, p.life); cx.translate(p.x, p.y); cx.rotate(p.r); cx.fillStyle = p.c; cx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); cx.restore(); }
+    parts = parts.filter((p) => p.life > 0 && p.y < cv.height + 20);
+    raf = parts.length ? requestAnimationFrame(tick) : 0;
+    if (!raf) cx.clearRect(0, 0, cv.width, cv.height);
+  }
+
+  if (CO.preview) { show(1234); }
+  else {
+    show(0);
+    CO.on('stats', (s) => {
+      if (!s) return;
+      setProfile(s.owner);
+      show(s.followers != null ? s.followers : (s.follows || 0));
+    });
+  }
+</script>
+</body></html>

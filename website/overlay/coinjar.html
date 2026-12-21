@@ -1,0 +1,301 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Coin Jar</title><link rel="stylesheet" href="overlay.css">
+<style>
+  @font-face { font-family: 'Luckiest Guy'; src: url(fonts/luckiest-guy-latin-400-normal.woff2) format('woff2'); }
+  @font-face { font-family: 'Exo 2'; src: url(fonts/exo-2-latin-800-normal.woff2) format('woff2'); font-weight: 800; }
+  html, body { height: 100%; overflow: hidden; }
+  body { display: flex; justify-content: center; align-items: flex-end; }
+  #wrap { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 10px 0 18px; box-sizing: border-box;
+    transform: translate(var(--x, 0px), var(--y, 0px)); font-family: var(--font, Inter), sans-serif; letter-spacing: var(--ls, 0); line-height: var(--lh, 1.2); }
+  #jarbox { flex: 1 1 0; min-height: 0; display: flex; justify-content: center; }
+  #jar { height: 100%; width: auto; aspect-ratio: 520 / 620; }
+  .pills { display: grid; justify-items: center; gap: 8px; font-size: calc(var(--fs, 1) * 16px); }
+  .lb { display: grid; justify-items: center; gap: 6px; }
+  .lb .top { font-size: .94em; }
+  .lb .top:not(:first-child) { min-width: 220px; opacity: .92; transform: scale(.94); }
+  .alert { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); z-index: 2; display: flex; align-items: center; gap: 10px; white-space: nowrap;
+    padding: 8px 14px 8px 8px; border-radius: 999px; background: rgba(12,14,30,.9); border: 1px solid rgba(255,207,77,.45); box-shadow: 0 12px 34px rgba(0,0,0,.5);
+    font-size: calc(var(--fs, 1) * 17px); font-weight: 700; color: #fff; }
+  .alert.show { animation: apop .45s cubic-bezier(.2,1.6,.4,1); }
+  .alert.hide { display: none; }
+  .alert .av { width: 34px; height: 34px; font-size: 13px; }
+  .alert b { font-weight: 800; color: #ffcf4d; }
+  .alert img.g { width: 36px; height: 36px; object-fit: contain; }
+  @keyframes apop { from { transform: translateX(-50%) scale(.5); opacity: 0; } }
+  .top {
+    display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 8px; border-radius: 999px; min-width: 250px;
+    background: rgba(12,14,30,.82); border: 1px solid rgba(140,150,230,.28); box-shadow: 0 10px 30px rgba(0,0,0,.45);
+    position: relative; overflow: hidden; transition: transform .3s;
+  }
+  .top::after { content: ''; position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: linear-gradient(90deg, #7c5cff, #00e0c6); }
+  .top.hidden { display: none; }
+  .crown { font-size: 18px; }
+  .top .av { width: 32px; height: 32px; font-size: 13px; }
+  .top .nm { flex: 1; font-weight: 700; font-size: 15px; max-width: 170px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pillc { display: flex; align-items: center; gap: 6px; padding: 5px 12px 5px 7px; border-radius: 999px; background: rgba(255,255,255,.08); font-family: Sora; font-weight: 800; color: #ffcf4d; }
+  .pillc .coin { width: 20px; height: 20px; }
+  .total { padding: 7px 16px 7px 10px; background: rgba(12,14,30,.82); border: 1px solid rgba(255,207,77,.35); font-size: 17px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+  .bump { animation: bump .45s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes bump { 40% { transform: scale(1.12); } }
+</style></head>
+<body>
+  <div id="wrap">
+  <div class="alert hide" id="alert"></div>
+  <div id="jarbox"><canvas id="jar" width="1040" height="1240"></canvas></div>
+  <div class="pills">
+    <div class="lb" id="lb"></div>
+    <div class="pillc total" id="total"><img class="coin" src="coin.png" alt=""><span id="total-coins">0</span></div>
+  </div>
+  </div>
+<script src="matter.min.js"></script>
+<script src="overlay.js"></script>
+<script>
+  // ---- Settings (CreatorOne → Overlays → Coin Jar → Settings) ----
+  const P = CO.params, num = (k, d) => { const v = Number(P.get(k)); return P.has(k) && Number.isFinite(v) ? v : d; };
+  const root = document.documentElement.style;
+  const FONTS = { 'Luckiest Guy': "'Luckiest Guy'", 'Exo 2': "'Exo 2'", Sora: 'Sora', Inter: 'Inter' };
+  if (P.get('font')) root.setProperty('--font', FONTS[P.get('font')] || `'${P.get('font').replace(/'/g, '')}'`);
+  if (P.has('fsize')) root.setProperty('--fs', String(Math.max(.3, num('fsize', 50) / 50)));
+  if (P.has('lh')) root.setProperty('--lh', String(.6 + num('lh', 50) / 80));
+  if (P.has('ls')) root.setProperty('--ls', ((num('ls', 50) - 50) * .006) + 'em');
+  root.setProperty('--x', num('x', 0) + 'px'); root.setProperty('--y', num('y', 0) + 'px');
+  const SCALE = Math.max(.2, Math.min(3, num('scale', 1))), GSCALE = Math.max(.3, Math.min(3, num('gscale', 1)));
+  const SHOW_ALERT = P.get('alert') !== '0', ALERT_MS = Math.max(1, num('adur', 5)) * 1000;
+  const SHOW_LB = P.get('lb') !== '0', LB_N = Math.max(1, Math.min(10, num('lbn', 3))), SHOW_TOTAL = P.get('total') !== '0';
+  if (!SHOW_TOTAL) document.getElementById('total').style.display = 'none';
+  // Scale: zoom keeps text and the jar sharp (shrinking the source in LIVE Studio makes it pixelated)
+  const wrapEl = document.getElementById('wrap');
+  function layout() { wrapEl.style.zoom = SCALE; wrapEl.style.height = (innerHeight / SCALE) + 'px'; }
+  layout(); addEventListener('resize', layout);
+
+  const { Engine, Bodies, Composite, Body } = Matter;
+  const W = 520, H = 620;
+  const canvas = document.getElementById('jar');
+  const ctx = canvas.getContext('2d');
+  ctx.scale(2, 2);
+
+  // ---- Jar shape (logical px) ----
+  const J = { l: 80, r: 440, top: 172, bottom: 592, rad: 64, neckL: 150, neckR: 370, neckTop: 84, neckBot: 122 };
+
+  const engine = Engine.create({ gravity: { y: 1.1 } });
+  const wall = (x, y, w, h, angle = 0) => Bodies.rectangle(x, y, w, h, { isStatic: true, angle, friction: 0.5, render: { visible: false } });
+  const T = 40;
+  Composite.add(engine.world, [
+    wall((J.l + J.r) / 2, J.bottom + T / 2, J.r - J.l + 2 * T, T),           // bottom
+    wall(J.l - T / 2, (J.top + J.bottom) / 2, T, J.bottom - J.top + 40),       // left side
+    wall(J.r + T / 2, (J.top + J.bottom) / 2, T, J.bottom - J.top + 40),       // right side
+    wall(J.l + 30 - 9, J.bottom - 30 + 9, 100, 18, Math.PI / 4),               // rounded bottom corners
+    wall(J.r - 30 + 9, J.bottom - 30 + 9, 100, 18, -Math.PI / 4),
+    wall((J.l + J.neckL) / 2 - 7, (J.top + J.neckBot) / 2 - 9, 100, 18, -Math.atan2(J.top - J.neckBot, J.neckL - J.l)), // shoulders
+    wall((J.r + J.neckR) / 2 + 7, (J.top + J.neckBot) / 2 - 9, 100, 18, Math.atan2(J.top - J.neckBot, J.r - J.neckR)),
+    wall(J.neckL - T / 2, (J.neckTop + J.neckBot) / 2, T, J.neckBot - J.neckTop + 20), // neck
+    wall(J.neckR + T / 2, (J.neckTop + J.neckBot) / 2, T, J.neckBot - J.neckTop + 20),
+  ]);
+
+  // ---- Gift pieces ----
+  const COIN = new Image(); COIN.src = 'coin.png';
+  const imgs = new Map();
+  function img(url) {
+    if (!url) return null;
+    if (!imgs.has(url)) { const i = new Image(); i.referrerPolicy = 'no-referrer'; i.src = url; imgs.set(url, i); }
+    return imgs.get(url);
+  }
+  // Size by gift value (radius in px): Rose 1 → 14, 5 → 22, 30 → 30, 100 → 36, 1,000 → 47, 5,000 → 55, 30,000+ → 64
+  const radiusFor = (c) => Math.min(64, 14 + 11 * Math.log10(Math.max(1, c || 1))) * GSCALE;
+  const MAX = 170;
+  let pieces = [];
+  let queue = [];
+
+  // Look up gift pictures by name too, in case a gift arrived without one.
+  let giftByName = new Map();
+  CO.loadGifts().then((gs) => { for (const g of gs) { const k = g.name.toLowerCase(); if (!giftByName.has(k) || g.coins === giftByName.get(k).coins) giftByName.set(k, g); } });
+  function drop(item) {
+    if (!item.img && item.n) { const g = giftByName.get(item.n.toLowerCase()); if (g) item.img = g.image; }
+    const r = radiusFor(item.c);
+    const x = J.neckL + 22 + Math.random() * (J.neckR - J.neckL - 44);
+    const b = Bodies.circle(x, -r - Math.random() * 40, r, { restitution: 0.18, friction: 0.35, frictionAir: 0.004, density: 0.0015 + Math.min(item.c, 1000) / 400000 });
+    Body.setAngle(b, Math.random() * Math.PI * 2);
+    Body.setAngularVelocity(b, (Math.random() - 0.5) * 0.2);
+    b.item = item; b.r = r; b.born = performance.now();
+    img(item.img);
+    Composite.add(engine.world, b);
+    pieces.push(b);
+    while (pieces.length > MAX) { const old = pieces.shift(); old.dying = performance.now(); fading.push(old); }
+  }
+  let fading = [];
+  // Drop queued pieces a few per frame so big combos pour in.
+  let lastDrop = 0;
+  function pump(t) {
+    if (queue.length && t - lastDrop > (queue.length > 40 ? 12 : 45)) {
+      // Jar full? Settled pieces up at the shoulders: let the oldest ones go to make room.
+      const full = pieces.some((b) => b.position.y < J.top + 30 && b.speed < 0.4 && t - b.born > 1500);
+      if (full) for (let i = 0; i < 3 && pieces.length; i++) { const old = pieces.shift(); old.dying = t; fading.push(old); }
+      drop(queue.shift()); lastDrop = t;
+    }
+    // Anything that bounced out over the rim is removed.
+    for (let i = pieces.length - 1; i >= 0; i--) {
+      const b = pieces[i];
+      if (t - b.born > 2500 && (b.position.y > J.bottom + 40 || b.position.x < J.l - 30 || b.position.x > J.r + 30 || (b.position.y < J.neckTop && b.speed < 0.3))) {
+        pieces.splice(i, 1); b.dying = t; fading.push(b);
+      }
+    }
+  }
+
+  // ---- Drawing ----
+  function jarPath() {
+    const p = new Path2D();
+    p.moveTo(J.neckL, J.neckTop);
+    p.lineTo(J.neckL, J.neckBot);
+    p.quadraticCurveTo(J.l, J.neckBot + 10, J.l, J.top + 26);
+    p.lineTo(J.l, J.bottom - J.rad);
+    p.quadraticCurveTo(J.l, J.bottom, J.l + J.rad, J.bottom);
+    p.lineTo(J.r - J.rad, J.bottom);
+    p.quadraticCurveTo(J.r, J.bottom, J.r, J.bottom - J.rad);
+    p.lineTo(J.r, J.top + 26);
+    p.quadraticCurveTo(J.r, J.neckBot + 10, J.neckR, J.neckBot);
+    p.lineTo(J.neckR, J.neckTop);
+    return p;
+  }
+  const PATH = jarPath();
+
+  function drawBack() {
+    const g = ctx.createLinearGradient(J.l, 0, J.r, 0);
+    g.addColorStop(0, 'rgba(160,170,255,.10)'); g.addColorStop(.5, 'rgba(160,170,255,.04)'); g.addColorStop(1, 'rgba(120,230,220,.10)');
+    ctx.fillStyle = g; ctx.fill(PATH);
+  }
+
+  function drawFront() {
+    // glass outline
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 9; ctx.stroke(PATH);
+    const s = ctx.createLinearGradient(0, J.neckTop, 0, J.bottom);
+    s.addColorStop(0, 'rgba(255,255,255,.75)'); s.addColorStop(1, 'rgba(210,220,255,.55)');
+    ctx.strokeStyle = s; ctx.lineWidth = 5; ctx.stroke(PATH);
+    // reflections
+    ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(J.l + 22, J.top + 40); ctx.lineTo(J.l + 22, J.bottom - 90); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(J.l + 40, J.top + 50); ctx.lineTo(J.l + 40, J.top + 150); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(J.r - 24, J.top + 70); ctx.lineTo(J.r - 24, J.bottom - 120); ctx.stroke();
+    // CreatorOne glowing rim band
+    const rx = J.neckL - 14, rw = J.neckR - J.neckL + 28, ry = J.neckTop - 18, rh = 26;
+    const rg = ctx.createLinearGradient(rx, 0, rx + rw, 0);
+    rg.addColorStop(0, '#7c5cff'); rg.addColorStop(.5, '#4f7dff'); rg.addColorStop(1, '#00e0c6');
+    ctx.save();
+    ctx.shadowColor = 'rgba(80,140,255,.8)'; ctx.shadowBlur = 18;
+    roundRect(rx, ry, rw, rh, 10); ctx.fillStyle = rg; ctx.fill();
+    ctx.restore();
+    roundRect(rx, ry, rw, rh, 10); ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.25)'; roundRect(rx + 8, ry + 4, rw - 16, 5, 3); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; roundRect(rx + 6, ry + rh - 7, rw - 12, 3, 2); ctx.fill();
+  }
+  function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+  function drawPiece(b, alpha = 1, scale = 1) {
+    const { x, y } = b.position;
+    const r = Math.max(3, b.r * Math.max(0.05, scale));
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x, y); ctx.rotate(b.angle);
+    const im = img(b.item.img);
+    if (im && im.complete && im.naturalWidth) {
+      const s = r * 2.35;
+      ctx.drawImage(im, -s / 2, -s / 2, s, s);
+    } else if (COIN.complete && COIN.naturalWidth) {
+      ctx.drawImage(COIN, -r, -r, r * 2, r * 2);
+    } else {
+      const g = ctx.createRadialGradient(-r / 3, -r / 3, 2, 0, 0, r);
+      g.addColorStop(0, '#ffe68a'); g.addColorStop(.6, '#f6b92b'); g.addColorStop(1, '#c98a10');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(120,70,0,.45)'; ctx.font = `800 ${Math.round(r)}px Sora`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('C', 0, 1);
+    }
+    ctx.restore();
+  }
+
+  function frame(t) {
+    pump(t);
+    Engine.update(engine, 1000 / 60);
+    ctx.clearRect(0, 0, W, H);
+    drawBack();
+    ctx.save(); ctx.clip(PATH);
+    for (const b of pieces) drawPiece(b, 1, Math.min(1, Math.max(0, t - b.born) / 120 + 0.6));
+    fading = fading.filter((b) => {
+      const k = 1 - (t - b.dying) / 400;
+      if (k <= 0) { Composite.remove(engine.world, b); return false; }
+      drawPiece(b, k, k);
+      return true;
+    });
+    ctx.restore();
+    // pieces still falling in above the jar mouth
+    for (const b of pieces) if (b.position.y < J.neckTop) drawPiece(b);
+    drawFront();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // ---- Pills ----
+  function setTotal(n, bump) {
+    const el = document.getElementById('total');
+    document.getElementById('total-coins').textContent = CO.fmt(n);
+    if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+  }
+  let lastTop = '';
+  const MEDAL = ['👑', '🥈', '🥉'];
+  function setTop(t, leaders) {
+    const el = document.getElementById('lb');
+    const list = (leaders && leaders.length ? leaders : t ? [t] : []).slice(0, LB_N);
+    if (!SHOW_LB || !list.length) { el.innerHTML = ''; lastTop = ''; return; }
+    el.innerHTML = list.map((g, i) => `<div class="top"><span class="crown">${MEDAL[i] || (i + 1) + '.'}</span>${CO.avatar({ name: g.name, avatar: g.avatar })}<span class="nm">${CO.esc(g.name)}</span><span class="pillc"><img class="coin" src="coin.png" alt=""><span>${CO.fmt(g.coins)}</span></span></div>`).join('');
+    if (list[0].name !== lastTop) { const f = el.firstElementChild; f.classList.remove('bump'); void f.offsetWidth; f.classList.add('bump'); lastTop = list[0].name; }
+  }
+  const alerts = []; let alertBusy = false;
+  function showAlert(by) {
+    if (!SHOW_ALERT || !by) return;
+    alerts.push(by); while (alerts.length > 5) alerts.shift();
+    if (!alertBusy) nextAlert();
+  }
+  function nextAlert() {
+    const el = document.getElementById('alert'), a = alerts.shift();
+    if (!a) { alertBusy = false; el.classList.add('hide'); return; }
+    alertBusy = true;
+    el.innerHTML = `${CO.avatar({ name: a.name, avatar: a.avatar })}<span><b>${CO.esc(a.name)}</b> sent ${a.count > 1 ? a.count + '× ' : ''}${CO.esc(a.gift)}</span>${a.img ? `<img class="g" src="${CO.esc(a.img)}" referrerpolicy="no-referrer">` : '🎁'}`;
+    el.classList.remove('hide', 'show'); void el.offsetWidth; el.classList.add('show');
+    setTimeout(nextAlert, ALERT_MS);
+  }
+
+  function clearJar() {
+    for (const b of pieces) { b.dying = performance.now(); fading.push(b); }
+    pieces = []; queue = [];
+  }
+
+  let real = false;
+  CO.on('jar-snapshot', (j) => {
+    clearJar();
+    if (j.items && j.items.length) { real = true; queue.push(...j.items); }
+    else if (CO.preview) showPreview();
+    setTotal(j.total || 0); setTop(j.top, j.leaders);
+  });
+  CO.on('jar-add', (m) => {
+    if (!real) { clearJar(); real = true; }
+    queue.push(...m.items); setTotal(m.total, true); setTop(m.top, m.leaders); showAlert(m.by);
+  });
+  CO.on('jar-reset', () => { clearJar(); real = false; setTotal(0); setTop(null, []); if (CO.preview) showPreview(); });
+
+  // Sample contents for the preview in the app, using real gift pictures.
+  function showPreview() {
+    CO.loadGifts().then((gifts) => {
+      if (real) return;
+      const by = (n) => gifts.find((g) => g.name.toLowerCase() === n);
+      const rose = by('rose'), heart = by('heart me') || by('finger heart'), big = gifts.find((g) => g.coins >= 99 && g.coins <= 500);
+      for (let i = 0; i < 46; i++) queue.push({ img: rose?.image || '', c: 1 });
+      if (heart) queue.push({ img: heart.image, c: 5 }, { img: heart.image, c: 5 });
+      if (big) queue.push({ img: big.image, c: big.coins });
+      setTotal(243); setTop(null, [{ name: 'Test User', avatar: '', coins: 143 }, { name: 'luna.vibes', avatar: '', coins: 60 }, { name: 'jaxon_88', avatar: '', coins: 40 }]);
+      showAlert({ name: 'Test User', avatar: '', gift: 'Rose', img: rose?.image || '', count: 5, coins: 5 });
+    });
+  }
+  setTotal(0);
+</script>
+</body></html>
