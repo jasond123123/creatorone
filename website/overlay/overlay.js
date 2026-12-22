@@ -50,9 +50,10 @@
   const APP = `127.0.0.1:${PORT}`;
   const hosts = isLocal ? [location.host] : [APP, `localhost:${PORT}`];
   let attempt = 0;
+  const game = (/\/games\/([a-z0-9-]+)(\.html)?$/i.exec(location.pathname) || [])[1]; // a LIVE game tells the app which one it is
 
   function connect() {
-    const ws = new WebSocket(`ws://${hosts[attempt++ % hosts.length]}/ws`);
+    const ws = new WebSocket(`ws://${hosts[attempt++ % hosts.length]}/ws${game ? '?game=' + game : ''}`);
     ws.onmessage = (m) => {
       let msg; try { msg = JSON.parse(m.data); } catch { return; }
       if (msg.type === 'snapshot') { emit('stats', msg.stats); emit('leaderboard', msg.leaderboard); emit('tops', msg.tops || {}); }
