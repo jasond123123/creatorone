@@ -1,0 +1,202 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>My overlay</title><link rel="stylesheet" href="overlay.css">
+<style>
+  @font-face { font-family: 'Luckiest Guy'; src: url(fonts/luckiest-guy-latin-400-normal.woff2) format('woff2'); }
+  @font-face { font-family: 'Exo 2'; src: url(fonts/exo-2-latin-800-normal.woff2) format('woff2'); font-weight: 800; }
+  html, body { height: 100%; }
+  body { display: grid; place-items: center; }
+  .w { position: relative; display: inline-flex; flex-direction: column; align-items: center; width: max-content; padding: 24px; font-weight: 800; }
+  .w.left { flex-direction: row; } .w.right { flex-direction: row-reverse; } .w.below { flex-direction: column-reverse; }
+  .w.bg::before { content: ''; position: absolute; inset: 0; border-radius: 28px; background: var(--bg); opacity: var(--bgop); }
+  .w[hidden], .w [hidden] { display: none; }
+  .art { position: relative; flex: none; display: grid; place-items: center; line-height: 1; }
+  .art img { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, .4)); }
+  .words { position: relative; display: grid; justify-items: center; text-align: center; }
+  .left .words { justify-items: start; text-align: left; } .right .words { justify-items: end; text-align: right; }
+  /* Each text is drawn twice in the same place: the outline and shadow at the back, the colours in front. */
+  .t { display: grid; max-width: 14em; line-height: 1.12; white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: balance; }
+  .t > span { grid-area: 1 / 1; }
+  .word { display: inline-block; white-space: pre; }
+  .ch { display: inline-block; white-space: pre; }
+  .price { display: flex; align-items: center; gap: .2em; }
+  .price img { width: 1em; height: 1em; }
+  .fx-gradient .front .ch { background: linear-gradient(180deg, var(--c1) 20%, var(--c2) 85%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  .fx-gradient .front .emo { -webkit-text-fill-color: #fff; }
+  .fx-rainbow .front .ch > b { font-weight: inherit; animation: rainbow 4s linear infinite; animation-delay: calc(var(--i) * -.22s); }
+  @keyframes rainbow { 0%, 100% { color: #ff4f6d; } 17% { color: #ffb347; } 33% { color: #ffe14a; } 50% { color: #4fe38a; } 67% { color: #3ec5ff; } 83% { color: #b07bff; } }
+
+  .a-float { animation: float 3s ease-in-out infinite; }
+  .a-bounce { animation: bounce 1.1s cubic-bezier(.3, 0, .4, 1) infinite; transform-origin: 50% 100%; }
+  .a-pulse { animation: pulse 1.6s ease-in-out infinite; }
+  .a-swing { animation: swing 2.2s ease-in-out infinite; transform-origin: 50% 10%; }
+  .a-shake { animation: shake 2.4s ease-in-out infinite; }
+  .a-spin { animation: spin 5s linear infinite; }
+  .a-wave .ch { animation: wave 1.5s ease-in-out infinite; animation-delay: calc(var(--i) * 70ms); }
+  @keyframes float { 50% { transform: translateY(-10px); } }
+  @keyframes bounce { 0%, 100% { transform: translateY(0) scale(1.04, .96); } 45% { transform: translateY(-18px) scale(.98, 1.03); } }
+  @keyframes pulse { 50% { transform: scale(1.09); } }
+  @keyframes swing { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
+  @keyframes shake { 0%, 70%, 100% { transform: rotate(0); } 74%, 82%, 90% { transform: rotate(-7deg); } 78%, 86%, 94% { transform: rotate(7deg); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes wave { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-.16em); } }
+  .jump { animation: jump .7s cubic-bezier(.2, 1.4, .4, 1); }
+  @keyframes jump { 35% { transform: scale(1.22) rotate(-4deg); } 65% { transform: scale(.95) rotate(2deg); } }
+</style></head>
+<body>
+  <div id="fit"><div class="w" id="w" hidden>
+    <div class="art" id="art"><div id="pic"></div></div>
+    <div class="words" id="words">
+      <div class="t" id="t1"></div>
+      <div class="t" id="t2"></div>
+      <div class="t" id="t3"></div>
+    </div>
+  </div></div>
+<script src="overlay.js"></script>
+<script>
+  // An overlay made in CreatorOne → Overlays → Make your own.
+  // The link only carries ?id=<overlay>: everything else comes from the app and is put on the page
+  // without a reload. The previews inside the app have the settings in the link instead.
+  const id = CO.str('id', '');
+  const $ = (x) => document.getElementById(x);
+  const FONTS = ['Luckiest Guy', 'Fredoka', 'Rubik', 'Sora', 'Exo 2', 'Inter', 'Arial', 'Impact', 'Verdana', 'Trebuchet MS', 'Georgia', 'Comic Sans MS', 'Courier New'];
+  const PIC_ANIMS = ['float', 'bounce', 'pulse', 'swing', 'shake', 'spin'];
+  const TEXT_ANIMS = ['float', 'pulse', 'shake', 'wave'];
+  let P = new URLSearchParams(), shown = null, giftKey = null;
+  const num = (k, d, min, max) => { const v = Number(P.get(k)); return P.has(k) && P.get(k) !== '' && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : d; };
+  const color = (k, d) => (/^#[0-9a-f]{6}$/i.test(P.get(k) || '') ? P.get(k) : d);
+  const one = (k, list, d) => (list.includes(P.get(k)) ? P.get(k) : d);
+  const letters = (s) => (window.Intl && Intl.Segmenter ? [...new Intl.Segmenter().segment(s)].map((x) => x.segment) : [...s]);
+  const JOINED = /[\u0590-\u08ff\u0900-\u0dff\ufb1d-\ufeff]/; // scripts whose letters change or join up: never split inside a word
+
+  // One layer of a text: words stay together, letters are apart only when the effect needs it.
+  function layer(cls, str, split) {
+    const el = document.createElement('span');
+    el.className = cls;
+    if (cls === 'back') el.setAttribute('aria-hidden', 'true');
+    let i = 0;
+    for (const part of str.split(/(\s+)/)) {
+      if (!part) continue;
+      if (/^\s+$/.test(part)) { el.append(part); continue; }
+      const word = document.createElement('span'); word.className = 'word';
+      for (const ch of (split && !JOINED.test(part) ? letters(part) : [part])) {
+        const c = document.createElement('span'), b = document.createElement('b');
+        b.style.fontWeight = 'inherit'; c.className = 'ch'; c.style.setProperty('--i', i++);
+        // emoji keep their own colours when the text has a colour fade
+        for (const g of letters(ch)) {
+          if (!/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(g)) { b.append(g); continue; }
+          const e = document.createElement('span'); e.className = 'emo'; e.textContent = g; b.append(e);
+        }
+        c.append(b); word.append(c);
+      }
+      el.append(word);
+    }
+    return el;
+  }
+  // A ring of shadows makes a smooth outline that never covers the letters.
+  function outline(size, soft) {
+    const out = [], c = color('bcolor', '#080a18');
+    if (P.get('border') !== '0') for (let r = size; r > 0; r -= 3) for (let a = 0; a < 24; a++) out.push(`${(Math.cos(a * Math.PI / 12) * r).toFixed(2)}px ${(Math.sin(a * Math.PI / 12) * r).toFixed(2)}px 0 ${c}`);
+    if (soft) out.push('0 .09em .16em rgba(0,0,0,.6)');
+    return out.join(',') || 'none';
+  }
+  function write(el, str, { size, col, fx, anim, price }) {
+    el.hidden = !str; el.textContent = '';
+    if (!str) return;
+    el.className = `t fx-${fx}${anim ? ' a-' + anim : ''}`;
+    el.dir = 'auto';
+    el.style.fontSize = size + 'px';
+    el.style.color = col;
+    const split = fx === 'rainbow' || anim === 'wave';
+    const back = layer('back', str, split), front = layer('front', str, split);
+    back.style.color = P.get('border') === '0' ? col : color('bcolor', '#080a18');
+    const glow = fx === 'glow' ? `,0 0 .18em ${col},0 0 .5em ${col}` : '';
+    const sh = outline(Math.max(1, num('bsize', 4, 1, 12) * Math.min(1, size / 48)), P.get('shadow') !== '0');
+    back.style.textShadow = sh === 'none' ? glow.slice(1) || 'none' : sh + glow;
+    if (price) for (const l of [back, front]) {
+      l.classList.add('price');
+      const coin = new Image(); coin.src = 'coin.png'; coin.alt = ''; l.prepend(coin);
+    }
+    el.append(back, front);
+  }
+
+  const noPicture = () => { $('pic').textContent = '\u{1F381}'; };
+  function picture() {
+    const name = P.get('gift') || '', coins = num('coins', 0, 0, 1e7), img = P.get('img') || '';
+    const key = name + '|' + coins + '|' + img;
+    if (key === giftKey) return;
+    giftKey = key;
+    const put = (src, failed) => {
+      const el = new Image(); el.referrerPolicy = 'no-referrer'; el.alt = '';
+      el.onload = () => { if (giftKey === key) $('pic').replaceChildren(el); };
+      el.onerror = () => { if (giftKey === key) failed(); };
+      el.src = src;
+    };
+    // the saved picture first; when TikTok has moved it, the one from the app's newest gift list
+    const fromList = () => CO.loadGifts().then((l) => {
+      const same = l.filter((g) => g.name === name), g = same.find((x) => x.coins === coins) || same[0];
+      if (g && /^https:/.test(g.image || '')) put(g.image, noPicture); else noPicture();
+    });
+    if (/^https:/.test(img)) put(img, fromList); else fromList();
+  }
+
+  function draw() {
+    const w = $('w');
+    w.hidden = false;
+    w.className = 'w ' + one('layout', ['above', 'left', 'right', 'below'], 'above') + (P.get('bg') === '1' ? ' bg' : '');
+    w.style.gap = num('gap', 10, -80, 120) + 'px';
+    w.style.setProperty('--bg', color('bgcolor', '#0c0e1e'));
+    w.style.setProperty('--bgop', num('bgop', 75, 0, 100) / 100);
+    w.style.setProperty('--c1', color('tcolor', '#ffffff'));
+    w.style.setProperty('--c2', color('tcolor2', '#ff4f9a'));
+    $('words').style.fontFamily = `'${one('font', FONTS, 'Luckiest Guy')}', 'Segoe UI', sans-serif`;
+    // the picture
+    const art = $('art'), size = num('gsize', 170, 40, 400);
+    art.hidden = P.get('show') === '0';
+    art.style.width = art.style.height = size + 'px';
+    art.style.fontSize = size * .7 + 'px';
+    const pa = 'pic ' + (P.get('panim') === 'none' ? '' : 'a-' + one('panim', PIC_ANIMS, 'float'));
+    if ($('pic').className !== pa) $('pic').className = pa;
+    $('pic').style.cssText = 'width:100%;height:100%;display:grid;place-items:center';
+    if (!art.hidden) picture();
+    // the texts
+    const anim = one('tanim', TEXT_ANIMS, ''), fx = one('tfx', ['glow', 'gradient', 'rainbow'], 'none');
+    const c2 = color('t2color', '#ffcf4d'), s2 = num('t2size', 30, 10, 160);
+    write($('t1'), (P.get('text') || '').slice(0, 300), { size: num('fsize', 56, 10, 200), col: color('tcolor', '#ffffff'), fx, anim });
+    write($('t2'), (P.get('text2') || '').slice(0, 300), { size: s2, col: c2, fx: 'none' });
+    const n = num('coins', 0, 0, 1e7);
+    write($('t3'), P.get('price') === '1' && n ? n.toLocaleString() : '', { size: s2, col: c2, fx: 'none', price: true });
+    $('words').hidden = $('t1').hidden && $('t2').hidden && $('t3').hidden;
+    fit();
+  }
+  // Size, but never bigger than the window, so nothing is cut off.
+  function fit() {
+    const w = $('w'), f = $('fit').style;
+    if (w.hidden) return;
+    f.zoom = 1;
+    const room = Math.min(innerWidth / w.offsetWidth, innerHeight / w.offsetHeight);
+    f.zoom = Math.max(.05, Math.min(num('zoom', 100, 10, 400) / 100, room));
+  }
+  addEventListener('resize', fit);
+  document.fonts.addEventListener('loadingdone', fit);
+
+  function use(query) {
+    if (query === shown) return;
+    shown = query;
+    if (query == null) { $('w').hidden = true; return; }
+    P = new URLSearchParams(query);
+    draw();
+  }
+  if (id) CO.on('links', (l) => use(l['custom-' + id] ?? null)); // deleted in the app: nothing is shown
+  else use(location.search.slice(1));
+  // the settings window sends every change straight in
+  addEventListener('message', (e) => { if (!id && e.data && e.data.type === 'co-params' && typeof e.data.query === 'string') use(e.data.query); });
+
+  // A little jump when somebody sends this gift
+  CO.on('gift', (e) => {
+    const g = e.gift || {}, coins = num('coins', 0, 0, 1e7);
+    if ($('w').hidden || P.get('react') === '0' || String(g.name || '').toLowerCase() !== (P.get('gift') || '').toLowerCase()) return;
+    if (coins && g.diamonds && g.diamonds !== coins) return; // some gifts share a name
+    const a = $('w'); a.classList.remove('jump'); void a.offsetWidth; a.classList.add('jump');
+  });
+</script>
+</body></html>
